@@ -68,12 +68,26 @@ export function encenderSiempre(colores) {
  * shortcut: el factor 0.5 del rojo es una prueba; ajustar con lo que se vea en la lámpara.
  */
 export function pasosApagado(colores) {
+  const parejo = nivelesApagado(colores);
+  return parejo ? [cmdColor(parejo), cmdColor([0, 0, 0, 0])] : [cmdColor([0, 0, 0, 0])];
+}
+function nivelesApagado(colores) {
   const encendidos = colores.filter(p => p > 0);
-  if (!encendidos.length) return [cmdColor([0, 0, 0, 0])];
+  if (!encendidos.length) return null;
   const nivel = Math.min(20, ...encendidos);
   const parejo = colores.map(p => Math.min(p, nivel));
   parejo[0] = Math.round(parejo[0] / 2);
-  return [cmdColor(parejo), cmdColor([0, 0, 0, 0])];
+  return parejo;
+}
+
+/**
+ * Milisegundos entre los 2 pasos del apagado: la lámpara baja cada canal a velocidad fija, así que el paso 1 tarda según
+ * cuánto baja el canal que más baja. Si el 0 llega antes de que terminen parejos, queda al final el color que iba más alto.
+ * shortcut: 70 ms por punto de % es una estimación (100 → 20 ≈ 5.6 s); cambiarlo cuando se mida en la lámpara.
+ */
+export function esperaApagado(colores) {
+  const parejo = nivelesApagado(colores);
+  return parejo ? Math.max(1500, 70 * Math.max(...colores.map((p, k) => p - parejo[k]))) : 0;
 }
 
 /** Horas de luz completa, descontando la rampa al inicio y al final. */
