@@ -13,8 +13,9 @@ export function cmdColor(canales) {
   if (canales.length !== 4 || !canales.every(p => Number.isInteger(p) && p >= 0 && p <= 100)) {
     throw new Error('Los 4 canales van de 0 a 100');
   }
-  return 'FBF9' + canales.map(p => hex2(Math.round(p * 2.35))).join('') + '5555';
+  return cmdCrudo(canales.map(p => Math.round(p * 2.35)));
 }
+const cmdCrudo = valores => 'FBF9' + valores.map(hex2).join('') + '5555';
 
 /** Hora del celular -> reloj de la lámpara. */
 export function cmdReloj(fecha) {
@@ -61,33 +62,16 @@ export function encenderSiempre(colores) {
 }
 
 /**
- * Apagado suave sin tinte, en 2 comandos (con muchos comandos seguidos cada uno reinicia el fundido y "vibra").
- * 1) los canales encendidos bajan parejos al nivel del más bajo (máx. 20 %), pero el ROJO a la mitad:
- *    con todos parejos el rojo seguía viéndose al final (sus LED se notan más a poca potencia; 18 nov 2026);
- * 2) todos a 0.
- * shortcut: el factor 0.5 del rojo es una prueba; ajustar con lo que se vea en la lámpara.
+ * Apagado suave: todos los canales bajan juntos y en la misma proporción, así la mezcla conserva su tono hasta el final.
+ * Pasos muy finos (la app oficial manda uno cada 17 ms al mover un control; con 8 y 15 pasos se notaban los saltos) y cada vez
+ * más chicos, porque a poca luz el ojo nota más cada cambio. En valores de la lámpara (0–235): el redondeo a % daría tinte.
+ * Los últimos comandos repiten el 0, por si alguno se pierde (la lámpara no confirma).
+ * shortcut: 60 pasos de 100 ms sin probar en la lámpara; si vibra, probar más pasos con menos pausa.
  */
-export function pasosApagado(colores) {
-  const parejo = nivelesApagado(colores);
-  return parejo ? [cmdColor(parejo), cmdColor([0, 0, 0, 0])] : [cmdColor([0, 0, 0, 0])];
-}
-function nivelesApagado(colores) {
-  const encendidos = colores.filter(p => p > 0);
-  if (!encendidos.length) return null;
-  const nivel = Math.min(20, ...encendidos);
-  const parejo = colores.map(p => Math.min(p, nivel));
-  parejo[0] = Math.round(parejo[0] / 2);
-  return parejo;
-}
-
-/**
- * Milisegundos entre los 2 pasos del apagado: la lámpara baja cada canal a velocidad fija, así que el paso 1 tarda según
- * cuánto baja el canal que más baja. Si el 0 llega antes de que terminen parejos, queda al final el color que iba más alto.
- * shortcut: 70 ms por punto de % es una estimación (100 → 20 ≈ 5.6 s); cambiarlo cuando se mida en la lámpara.
- */
-export function esperaApagado(colores) {
-  const parejo = nivelesApagado(colores);
-  return parejo ? Math.max(1500, 70 * Math.max(...colores.map((p, k) => p - parejo[k]))) : 0;
+export const PAUSA_APAGADO = 100;
+export function pasosApagado(colores, pasos = 60) {
+  if (!colores.some(p => p > 0)) return [cmdColor([0, 0, 0, 0])];
+  return Array.from({ length: pasos }, (_, i) => cmdCrudo(colores.map(p => Math.round(p * 2.35 * (1 - (i + 1) / pasos) ** 2))));
 }
 
 /** Horas de luz completa, descontando la rampa al inicio y al final. */

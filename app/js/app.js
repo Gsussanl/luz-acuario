@@ -1,8 +1,8 @@
 import { crearBluetooth } from './ble.js';
 import { iniciarAcuario } from './acuario.js';
-import { CANALES, MANUAL, cmdColor, cmdHorario, guardarHorario, ponerHora, dentroDeHorario, encenderSiempre, pasosApagado, esperaApagado, horasCompletas } from './protocolo.js';
+import { CANALES, MANUAL, cmdColor, cmdHorario, guardarHorario, ponerHora, dentroDeHorario, encenderSiempre, pasosApagado, PAUSA_APAGADO, horasCompletas } from './protocolo.js';
 
-export const VERSION = '0.9.37-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
+export const VERSION = '0.9.38-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
 const $ = id => document.getElementById(id);
 const COLORES_CSS = ['var(--rojo)', 'var(--verde)', 'var(--azul)', 'var(--uv)'];
 const RAMPAS = [0, 30, 60, 90, 120, 150];
@@ -214,8 +214,9 @@ fetch('../datos/mezclas.json').then(r => r.json()).then(d => { mezclasBase = d.c
 
 // ---- Encender / apagar ----
 const apagarSuave = e => conBoton(e.currentTarget, 'Apagando…', async () => {
-  const antes = luzEnLampara || estado.colores;
-  if (await enviar(pasosApagado(antes), { pausa: esperaApagado(antes) }, 'Apagada. Tu horario la vuelve a encender a su hora.')) dibujarLampara([0, 0, 0, 0]);
+  // Recién conectada no se sabe qué tiene: en horario, el color del horario; fuera, la última mezcla.
+  const h = estado.horario, antes = luzEnLampara || (dentroDeHorario(h, horaActual()) ? h.colores : estado.colores);
+  if (await enviar(pasosApagado(antes), { pausa: PAUSA_APAGADO }, 'Apagada. Tu horario la vuelve a encender a su hora.')) dibujarLampara([0, 0, 0, 0]);
 });
 const encenderAhora = e => conBoton(e.currentTarget, 'Encendiendo…', async () => {
   enManual = true;
