@@ -333,7 +333,8 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
   let uniendo = false;       // "Unir a roca o tronco": esperando que se toque la roca o tronco
   let cambiando = false;     // "Cambiar por…" abierto
   let poniendo = null;       // Agregar: lo elegido para poner, esperando el toque en el dibujo o en la vista de arriba
-  const elegir = id => { sel = id; grupo = new Set(id ? [id] : []); uniendo = false; cambiando = false; };
+  let pez = null, pezGrupo = false;   // habitante elegido ('neon.3') y si se mueve con todos los de su especie
+  const elegir = id => { pez = null; pezGrupo = false; sel = id; grupo = new Set(id ? [id] : []); uniendo = false; cambiando = false; };
   const colorVista = () => obtenerColores().some(v => v) ? obtenerColores() : [70, 70, 60, 20];
   const nombreDe = o => o.planta ? plantas.find(p => p.id === o.planta)?.nombre : PAISAJE.find(x => x.id === o.paisaje)?.nombre;
 
@@ -367,7 +368,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     if (!grupo.has(sel)) sel = [...grupo][0] || null;
     $('di-medidas').textContent = `${a.largo} × ${a.alto} cm`;
     $('di-zoom-caja').style.setProperty('--prop', (a.alto / a.largo * 1.09).toFixed(3)); // alto/ancho del dibujo (acostado)
-    dibujar('di-vista', colorVista(), [...grupo]);
+    dibujar('di-vista', colorVista(), [...grupo]); pintarPez();
     pintarArriba();
     pintarAtajos(); pintarMalla(); pintarBloqueados();
     const tipo = tipoSustrato(a);
@@ -817,6 +818,48 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     pintarDisenador();
   }
 
+  // ---------- Habitantes: tocar uno y arrastrarlo, solo o con todo su grupo ----------
+  // Su lugar se guarda en diseno.fauna, así que deshacer y rehacer funcionan igual que con las plantas.
+  let arrastrePez = null;
+  const especieDe = clave => clave.slice(0, clave.lastIndexOf('.'));
+  const pecesElegidos = () => pez ? [...$('di-vista').querySelectorAll('.pez')].filter(el => pezGrupo ? especieDe(el.dataset.pez) === especieDe(pez) : el.dataset.pez === pez) : [];
+  function pintarPez() {
+    const mueven = pecesElegidos(); if (!mueven.length) pez = null;
+    mueven.forEach(el => el.classList.add('elegido'));
+    $('di-pez').hidden = !pez; if (!pez) return;
+    const { especie, cantidad } = seleccion().selH.find(x => x.especie.id === especieDe(pez));
+    $('di-pez-t').textContent = `${especie.nombre}: arrástra${pezGrupo ? 'los' : 'lo'}`;
+    $('di-pez-grupo').hidden = cantidad < 2; $('di-pez-grupo').setAttribute('aria-pressed', pezGrupo);
+  }
+  $('di-pez-grupo').onclick = () => { pezGrupo = !pezGrupo; pintarDisenador(); };
+  $('di-pez-listo').onclick = () => { elegir(null); pintarDisenador(); };
+  /** El habitante más cercano al dedo, con un margen para los muy chicos. Si uno elegido está ahí, gana. */
+  function pezBajoElDedo(x, y) {
+    const mueven = new Set(pecesElegidos());
+    return [...$('di-vista').querySelectorAll('.pez')].map(el => {
+      const r = el.getBoundingClientRect(), dx = Math.abs(x - r.left - r.width / 2), dy = Math.abs(y - r.top - r.height / 2);
+      return { el, d: Math.hypot(dx, dy) - (mueven.has(el) ? 1000 : 0), dentro: dx <= Math.max(r.width / 2, 14) && dy <= Math.max(r.height / 2, 12) };
+    }).filter(z => z.dentro).sort((a, b) => a.d - b.d)[0]?.el;
+  }
+  function moverPez(e) {
+    const r = arrastrePez, lim = (v, a, b) => Math.min(Math.max(v, a), b);
+    // El tope es para el grupo entero: en los bordes el cardumen se detiene sin aplastarse.
+    const dx = lim((e.clientX - r.x0) / r.caja.width * 100, Math.max(...r.piezas.map(p => p.w / 2 - p.x)), Math.min(...r.piezas.map(p => 100 - p.w / 2 - p.x)));
+    const dy = lim((e.clientY - r.y0) / r.caja.height * 100, Math.max(...r.piezas.map(p => p.h + 4 - p.y)), Math.min(...r.piezas.map(p => 99 - p.y)));
+    for (const p of r.piezas) { p.el.style.left = `${p.x + dx - p.w / 2}%`; p.el.style.bottom = `${100 - p.y - dy}%`; }
+    r.dx = dx; r.dy = dy;
+  }
+  function soltarPez(e) {
+    const r = arrastrePez; arrastrePez = null;
+    if (!r.movio) { // tocar otra vez sin arrastrar: elegir la planta, roca o tronco que está detrás
+      const id = todosBajoElDedo(e.clientX, e.clientY)[0]; if (!id) return;
+      elegir(id); return pintarDisenador();
+    }
+    const lugares = diseno().fauna ??= {}, red = v => Math.round(v * 10) / 10;
+    for (const p of r.piezas) lugares[p.el.dataset.pez] = { x: red(p.x + r.dx), y: red(p.y + r.dy) };
+    guardar(); pintarDisenador();
+  }
+
   let arrastre = null;
   $('di-vista').addEventListener('contextmenu', e => e.preventDefault()); // sin menú de copiar/descargar al mantener el dedo
   $('di-vista').addEventListener('pointerdown', e => {
@@ -846,8 +889,18 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     }
     // Si lo elegido está bajo el dedo (aunque tenga algo encima), este toque es para él: arrastrar o pasar al de atrás.
     const pila = todosBajoElDedo(e.clientX, e.clientY);
+    const elPez = !varios && !pila.includes(sel) && pezBajoElDedo(e.clientX, e.clientY);
+    if (elPez) {
+      const mueven = pecesElegidos();
+      if (!mueven.includes(elPez)) { elegir(null); pez = elPez.dataset.pez; return pintarDisenador(); } // primer toque: solo elegir
+      const num = (el, k) => parseFloat(el.style[k]);
+      arrastrePez = { x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, movio: false, caja: $('di-vista').querySelector('.vista-frontal').getBoundingClientRect(),
+        piezas: mueven.map(el => ({ el, x: +el.dataset.x, y: +el.dataset.y, w: num(el, 'width'), h: num(el, 'height') })) };
+      try { $('di-vista').setPointerCapture(e.pointerId); } catch { /* puntero ya liberado */ }
+      return e.preventDefault();
+    }
     const id = !varios && pila.includes(sel) ? sel : pila[0] || bajoElDedo(e.clientX, e.clientY);
-    if (!id) { if (grupo.size && !varios) { elegir(null); pintarDisenador(); } return; }
+    if (!id) { if ((grupo.size || pez) && !varios) { elegir(null); pintarDisenador(); } return; }
     if (!grupo.has(id) || varios) return elegirConToque(id); // primer toque: solo elegir
     sel = id;
     const caja = $('di-vista').querySelector('.vista-frontal').getBoundingClientRect();
@@ -865,6 +918,10 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     mover(r.ids, { dx: dx / r.caja.width * 100, dd: dy / r.caja.height, dy: dy / r.caja.height * 100 });
   };
   $('di-vista').addEventListener('pointermove', e => {
+    if (arrastrePez) {
+      if (Math.abs(e.clientX - arrastrePez.x0) + Math.abs(e.clientY - arrastrePez.y0) > 4) arrastrePez.movio = true;
+      return arrastrePez.movio && moverPez(e);
+    }
     if (!arrastre) return;
     if (Math.abs(e.clientX - arrastre.x0) + Math.abs(e.clientY - arrastre.y0) > 4) arrastre.movio = true;
     if (!arrastre.movio) return;
@@ -872,6 +929,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     repintarEnVivo(arrastre.ids);
   });
   const soltar = e => {
+    if (arrastrePez) return soltarPez(e);
     if (!arrastre) return;
     const { ids, caja, movio, antes } = arrastre;
     if (!movio) { // tocar otra vez sin arrastrar: elegir lo que está detrás (p. ej. un tronco tapado por su helecho)
@@ -914,7 +972,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
   }
   /** Gestos del navegador sobre el dibujo: con algo elegido, ninguno (el dedo lo mueve); si no, desplazar (y con zoom, también de lado). */
   function tactil() {
-    $('di-vista').style.touchAction = grupo.size ? 'none' : zoom > 1 ? 'pan-x pan-y' : 'pan-y';
+    $('di-vista').style.touchAction = grupo.size || pez ? 'none' : zoom > 1 ? 'pan-x pan-y' : 'pan-y';
   }
   $('di-zoom-mas').onclick = () => ponerZoom(PASOS_ZOOM.find(z => z > zoom + 0.01) || ZOOM_MAX);
   $('di-zoom-menos').onclick = () => ponerZoom([...PASOS_ZOOM].reverse().find(z => z < zoom - 0.01) || 1);
@@ -932,10 +990,11 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     // Primer dedo de un toque nuevo: olvidar dedos cuyo "levantar" se perdió (p. ej. el dibujo se redibujó bajo el dedo); si no, un toque se toma por pellizco.
     if (e.isPrimary) { dedos.clear(); pellizco = null; }
     dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (dedos.size === 1) { eleccionAntes = { sel, grupo: new Set(grupo) }; return; }
+    if (dedos.size === 1) { eleccionAntes = { sel, grupo: new Set(grupo), pez, pezGrupo }; return; }
     e.stopPropagation(); e.preventDefault();
     if (arrastre) { diseno().objetos = arrastre.antes; arrastre = null; cancelAnimationFrame(cuadro); }
-    if (eleccionAntes && (eleccionAntes.sel !== sel || eleccionAntes.grupo.size !== grupo.size)) { sel = eleccionAntes.sel; grupo = eleccionAntes.grupo; }
+    arrastrePez = null;
+    if (eleccionAntes && (eleccionAntes.sel !== sel || eleccionAntes.grupo.size !== grupo.size || eleccionAntes.pez !== pez)) ({ sel, grupo, pez, pezGrupo } = eleccionAntes);
     pintarDisenador();
     const p = datosPellizco();
     pellizco = { d0: p.d, z0: zoom, x: p.x, y: p.y };
@@ -966,7 +1025,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
   // PC: al pasar el mouse sobre una planta, roca o tronco, su nombre.
   let cuadroNombre = 0;
   $('di-vista').addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse' || e.buttons || arrastre) { $('di-nombre').hidden = true; return; }
+    if (e.pointerType !== 'mouse' || e.buttons || arrastre || arrastrePez) { $('di-nombre').hidden = true; return; }
     cancelAnimationFrame(cuadroNombre);
     cuadroNombre = requestAnimationFrame(() => {
       const id = todosBajoElDedo(e.clientX, e.clientY, true)[0], o = id && diseno().objetos.find(z => z.id === id);
@@ -985,7 +1044,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     if (ctrl && (k === 'z' || k === 'y')) { e.preventDefault(); return $(k === 'y' || e.shiftKey ? 'di-rehacer' : 'di-deshacer').click(); }
     if (ctrl || e.altKey) return;
     if (e.key === 'Escape') {
-      if (poniendo) { poniendo = null; pintarPoniendo(); } else if (grupo.size || uniendo) { elegir(null); pintarDisenador(); } else return;
+      if (poniendo) { poniendo = null; pintarPoniendo(); } else if (grupo.size || uniendo || pez) { elegir(null); pintarDisenador(); } else return;
       return e.preventDefault();
     }
     if (!grupo.size) return;

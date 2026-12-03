@@ -761,11 +761,11 @@ export function capasLuz(brillo, id) {
 const CANDADO = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 /**
  * Habitantes con foto: los peces nadan en grupo y los de fondo, camarones y caracoles van sobre la arena. Siempre en el mismo
- * lugar (semilla = especie). Tamaño real según el largo del acuario. No se eligen ni estorban al tocar el dibujo.
+ * lugar (semilla = especie), salvo los que la persona movió: lugares = { 'neon.3': { x (centro), y (base) } } en %. Tamaño real según el largo.
  * fauna: [{ id, src, p (alto/ancho), cm, tipo, n }]; las fotos miran a la derecha.
  */
 export const MAX_POR_ESPECIE = 15;
-export function dibujarFauna(fauna, { largo, alto, sustrato }) {
+export function dibujarFauna(fauna, { largo, alto, sustrato, lugares = {} }) {
   let grupo = 0, abajo = 0;
   return fauna.map(({ id, src, p = 0.45, cm = 4, tipo, n }) => {
     const r = azar(`fauna-${id}`); for (let i = 0; i < 5; i++) r(); // los primeros valores de semillas parecidas se parecen
@@ -778,9 +778,10 @@ export function dibujarFauna(fauna, { largo, alto, sustrato }) {
       const d = nada ? 0.5 + r() * 0.45 : 0.52 + (0.3 + k * 0.755) % 1 * 0.45;                    // qué tan al frente (los peces, delante de troncos y tallos)
       const w = ancho * (0.9 + r() * 0.2) * (0.8 + d * 0.2), h = w * p * largo / alto, b = bDe(d);
       const gira = r() < (nada ? 0.12 : 0.5), a = i * 2.4 + r(), radio = Math.sqrt((i + 0.3) / cuantos);   // espiral: cardumen parejo, sin encimarse
-      const x = limitar(nada ? cx + Math.cos(a) * radio * abre : 5 + (0.5 + k * 0.618) % 1 * 90, w / 2 + 1, 99 - w / 2);
-      const base = nada ? limitar(cy + Math.sin(a) * radio * abre * 0.55 + h / 2, 8 + h, 70) : yArena(sustrato, x, b, alto) + h * 0.06;
-      return `<img class="pez" src="${src}" alt="" draggable="false" style="left:${(x - w / 2).toFixed(2)}%;width:${w.toFixed(2)}%;bottom:${(100 - base).toFixed(2)}%;height:${h.toFixed(2)}%;z-index:${capa(b, nada ? 4 : 250)}` + // los de abajo, encima de la alfombra: si no, queda tapado algo de 2–6 cm
+      const lugar = lugares[`${id}.${i}`];
+      const x = limitar(lugar ? lugar.x : nada ? cx + Math.cos(a) * radio * abre : 5 + (0.5 + k * 0.618) % 1 * 90, w / 2 + 1, 99 - w / 2);
+      const base = lugar ? limitar(lugar.y, h, 100) : nada ? limitar(cy + Math.sin(a) * radio * abre * 0.55 + h / 2, 8 + h, 70) : yArena(sustrato, x, b, alto) + h * 0.06;
+      return `<img class="pez" data-pez="${id}.${i}" data-x="${x.toFixed(2)}" data-y="${base.toFixed(2)}" src="${src}" alt="" draggable="false" style="left:${(x - w / 2).toFixed(2)}%;width:${w.toFixed(2)}%;bottom:${(100 - base).toFixed(2)}%;height:${h.toFixed(2)}%;z-index:${capa(lugar && !nada ? bDe(1) : b, nada ? 4 : 250)}` + // los de abajo, encima de la alfombra (miden 2–6 cm) y, si los movieron, de rocas y troncos
         `${giro(nada ? Math.round((r() - 0.5) * 12) : 0, espejo !== gira)}">`;
     }).join('');
   }).join('');
@@ -813,7 +814,7 @@ export function vistaFrontal({ acuario, diseno, catalogo, colores, seleccion, ca
     <div class="agua"></div>
     <div class="sustrato" style="${arena}" data-tipo="${tipo}" data-alto="${alto}" data-borde="${borde.map(p => p.join(' ')).join(',')}"></div>
     <style>.vista-frontal{${OLAS.map((u, k) => `--ola${k}:url("${u}")`).join(';')}}</style>
-    ${capas}${dibujarFauna(fauna, ctx)}
+    ${capas}${dibujarFauna(fauna, { ...ctx, lugares: diseno?.fauna })}
     ${resaltar(seleccion)}
     ${capasLuz(brillo, idLuz)}
     <div class="barra-luz" style="opacity:${(brillo * 0.9).toFixed(2)}"></div>
