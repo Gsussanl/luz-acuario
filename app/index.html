@@ -9,12 +9,13 @@
 <link rel="icon" href="icono-192.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <style>
-  :root { --bg:#0E1114; --sup:#171B1F; --sup2:#1F242A; --linea:#2B3138; --texto:#EEF1F3; --sec:#A3ADB6; --acento:#63D4B6; --sel:#16302A; --sol:#F4B860; --error:#FF9A8C;
+  :root { color-scheme: dark; --bg:#0E1114; --sup:#171B1F; --sup2:#1F242A; --linea:#2B3138; --texto:#EEF1F3; --sec:#A3ADB6; --acento:#63D4B6; --sel:#16302A; --sol:#F4B860; --error:#FF9A8C;
           --rojo:#FF7A6B; --verde:#4CD38A; --azul:#6B95FF; --uv:#B79CFF; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--texto); font: 16px/1.4 Inter, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
   b, h1, h2 { font-weight: 600; }
   .ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  ::placeholder { color: var(--sec); opacity: 1; }
   .num { font-variant-numeric: tabular-nums; }
   main { max-width: 480px; margin: 0 auto; padding: 16px 16px 104px; display: flex; flex-direction: column; gap: 16px; }
   header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -79,6 +80,9 @@
   .campo { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--sec); min-width: 0; }
   .campo input, .campo select { height: 48px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sup); color: var(--texto); font: inherit; font-size: 16px; padding: 0 12px; width: 100%; color-scheme: dark; }
   .campo input[type=number] { text-align: center; font-weight: 600; }
+  #paso1 { gap: 24px; } #registro fieldset { border: none; margin: 0; padding: 0; gap: 8px; min-width: 0; }
+  main:has(> :is(#bienvenida, #registro):not([hidden])) #chip { display: none; } /* ahí se conecta en el paso 3 */
+  #sim-estado:empty { display: none; }
   .opcion { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sup); cursor: pointer; }
   .opcion:has(input:checked) { border-color: var(--acento); }
   .opcion input { width: 20px; height: 20px; accent-color: var(--acento); margin: 0; }
@@ -195,7 +199,8 @@
   .zoom-barra .btn { flex: none; gap: 8px; justify-content: center; }
   .zoom-barra .btn:not(.solo-inm) { display: inline-flex; align-items: center; }
   .zoom-barra .sec:last-child { margin-left: auto; font-size: 12px; text-align: right; flex: 1; min-width: 0; }
-  @media (max-width: 420px) { .zoom-barra .sec:last-child { display: none; } .zoom-barra { gap: 5px; } .zoom-barra .btn { min-width: 40px; padding: 0 9px; } } /* no cabe junto a ↶ ↷ y el candado */
+  @media (max-width: 560px) { .zoom-barra .sec:last-child { display: none; } }
+  @media (max-width: 420px) { .zoom-barra { gap: 5px; } .zoom-barra .btn { min-width: 40px; padding: 0 9px; } } /* no cabe junto a ↶ ↷ y el candado */
   /* Con el dedo: todo lo que se toca mide al menos 44 px. */
   @media (pointer: coarse) {
     .chip { height: 44px; }
@@ -324,7 +329,7 @@
       <li><b>Enlaza tu lámpara</b><span class="sec">Sigue el horario aunque el celular esté apagado.</span></li>
       <li><b>Ajusta con las recomendaciones</b><span class="sec">Luz, CO₂ y abonado según tus plantas.</span></li>
     </ol>
-    <button id="empezar" class="btn prim" type="button" style="height: 52px">Empezar</button>
+    <button id="empezar" class="btn prim" type="button" style="height: 52px; margin-top: 8px">Empezar</button>
     <span class="sec" style="text-align: center">Sin cuenta y sin internet: tus datos se quedan en tu teléfono.</span>
   </section>
 
@@ -394,7 +399,7 @@
             <div class="ajuste"><button class="paso" type="button" data-eje="y" data-d="-2" aria-label="Más abajo">‹</button>
               <input id="di-uy" type="range" min="0" max="100" step="1" aria-label="Altura sobre la roca o tronco">
               <button class="paso" type="button" data-eje="y" data-d="2" aria-label="Más arriba">›</button></div></div>
-          <div class="pila" style="gap: 4px"><span class="sec">Delante / Detrás (para afinar la capa, usa Atrás y Al frente)</span><div id="di-uz" class="chips envolver"></div></div>
+          <div class="pila" style="gap: 4px"><span class="sec">Delante / Detrás</span><div id="di-uz" class="chips envolver"></div></div>
           <button id="di-separar" class="btn" type="button">Separar (volver a la arena)</button>
         </div>
       </div>
@@ -411,8 +416,8 @@
         <button id="di-borrar" class="btn" type="button">Borrar</button>
       </div>
       <div class="fila">
-        <button id="di-atras" class="btn" type="button">Atrás</button>
-        <button id="di-frente" class="btn" type="button">Al frente</button>
+        <button id="di-atras" class="btn" type="button">Enviar atrás</button>
+        <button id="di-frente" class="btn" type="button">Traer al frente</button>
       </div>
       <div class="fila">
         <button id="di-varios" class="btn" type="button" aria-pressed="false">Elegir varios</button>
@@ -532,19 +537,19 @@
           <button type="button" class="chip" data-m="120,50,50">120×50×50</button>
         </div>
       </div>
-      <fieldset style="border: none; margin: 0; padding: 0" class="pila">
+      <fieldset class="pila">
         <legend class="campo" style="padding: 0; margin-bottom: 8px">Tipo de acuario</legend>
         <label class="opcion"><input type="radio" name="tipo" value="co2" checked><span><b>Plantado con CO₂</b><br><span class="sec">Permite plantas exigentes como la Cuba</span></span></label>
         <label class="opcion"><input type="radio" name="tipo" value="sin-co2"><span><b>Plantado sin CO₂</b><br><span class="sec">Plantas fáciles, luz media o baja</span></span></label>
         <label class="opcion"><input type="radio" name="tipo" value="peces"><span><b>Solo peces o decoración</b><br><span class="sec">La luz es para ver, no para crecer</span></span></label>
       </fieldset>
-      <fieldset style="border: none; margin: 0; padding: 0" class="pila">
+      <fieldset class="pila">
         <legend class="campo" style="padding: 0; margin-bottom: 8px">¿Qué sustrato tienes?</legend>
         <label class="opcion"><input type="radio" name="sustrato" value="aquasoil" checked><span><b>Granulado nutritivo (aquasoil)</b><br><span class="sec">Bolitas oscuras con abono; lo mejor para plantas</span></span></label>
         <label class="opcion"><input type="radio" name="sustrato" value="silice"><span><b>Arena sílice</b><br><span class="sec">Arena clara y fina, sin nutrientes</span></span></label>
         <label class="opcion"><input type="radio" name="sustrato" value="gravilla"><span><b>Gravilla</b><br><span class="sec">Piedritas, sin nutrientes</span></span></label>
       </fieldset>
-      <fieldset style="border: none; margin: 0; padding: 0" class="pila">
+      <fieldset class="pila">
         <legend class="campo" style="padding: 0; margin-bottom: 8px">¿Cuándo lo montaste?</legend>
         <div class="fila">
           <button id="a-montando" type="button" class="chip" style="height: 48px; border-radius: 12px" aria-pressed="true">Lo estoy montando</button>
@@ -564,8 +569,22 @@
         <div id="lista-plantas" class="chips envolver"></div>
       </div>
       <div class="pila" style="gap: 8px">
-        <h2>Habitantes</h2>
+        <div style="display: flex; justify-content: space-between"><h2>Habitantes</h2><span class="sec num" id="n-habitantes"></span></div>
+        <label class="campo"><span class="solo-lector">Buscar habitante</span><input id="buscar-habitante" type="search" placeholder="Buscar habitante"></label>
         <div id="lista-habitantes" class="tarjeta lista num" style="padding: 4px 16px"></div>
+        <button id="hab-nuevo" class="btn" type="button" aria-expanded="false" aria-controls="form-hab">Agregar uno que no está</button>
+        <form id="form-hab" class="tarjeta pila" hidden>
+          <label class="campo">Nombre<input id="hab-nombre" required maxlength="40" placeholder="Ej. Corydora panda"></label>
+          <div class="fila">
+            <label class="campo">Tipo<select id="hab-tipo"><option value="pez">Pez</option><option value="camaron">Camarón</option><option value="caracol">Caracol</option><option value="otro">Otro</option></select></label>
+            <label class="campo">Grupo mínimo<input id="hab-grupo" type="number" min="1" max="50" value="1" required inputmode="numeric"></label>
+          </div>
+          <label class="interruptor"><span>Come o arranca plantas</span><input id="hab-come" type="checkbox"></label>
+          <div class="fila">
+            <button id="hab-cancelar" class="btn" type="button">Cancelar</button>
+            <button class="btn prim" type="submit">Agregar</button>
+          </div>
+        </form>
       </div>
       <div class="fila">
         <button id="volver-paso1" class="btn" type="button">Atrás</button>
@@ -575,11 +594,11 @@
 
     <div id="paso3" class="pila" hidden>
       <h2 style="font-size: 20px">Enlaza tu lámpara</h2>
-      <p class="sec" style="margin: 0">Cierra la app Week Aqua: la lámpara solo acepta una conexión a la vez. Enlazar no cambia nada en la lámpara.</p>
-      <button id="enlazar" class="btn" type="button">Conectar lámpara</button>
+      <p class="sec" style="margin: 0">Cierra la app Week Aqua: la lámpara solo acepta una conexión a la vez. Enlazar no cambia nada en la lámpara y puedes hacerlo después.</p>
+      <button id="enlazar" class="btn prim" type="button">Conectar lámpara</button>
       <div class="fila">
         <button id="volver-paso2" class="btn" type="button">Atrás</button>
-        <button id="terminar" class="btn prim" type="button">Terminar</button>
+        <button id="terminar" class="btn" type="button">Terminar</button>
       </div>
     </div>
   </section>
@@ -673,7 +692,7 @@
     <button id="guardar" class="btn prim" type="button">Guardar en la lámpara</button>
     <div class="tarjeta pila" style="gap: 8px">
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
-        <div><h2>Simular día</h2><span class="sec">Amanecer, día y atardecer en 2½ minutos, con tu color del día.</span></div>
+        <div><h2>Simular día</h2><div class="sec">Amanecer, día y atardecer en 2½ minutos, con tu color del día.</div></div>
         <button id="simular" class="btn" type="button" style="flex: 0 0 auto">Simular</button>
       </div>
       <div id="sim-barra" hidden style="height: 6px; border-radius: 3px; background: var(--linea); overflow: hidden"><div id="sim-avance" style="height: 100%; width: 0; background: var(--sol); transition: width .5s"></div></div>
@@ -687,8 +706,8 @@
   <section id="tab-bitacora" class="pila" aria-labelledby="t-bitacora" hidden>
     <div class="tarjeta num" id="bi-resumen"></div>
     <div class="pila" style="gap: 8px">
-      <h2>Anotar</h2>
-      <label class="campo"><span class="solo-lector">Detalle</span><input id="bi-detalle" maxlength="80" placeholder="Detalle opcional: 30 %, pH 6.8, 5 ml…"></label>
+      <div><h2>Anotar</h2><div class="sec">Toca lo que hiciste. Solo Parámetros y Nota necesitan detalle.</div></div>
+      <label class="campo"><span class="solo-lector">Detalle</span><input id="bi-detalle" maxlength="80" placeholder="Detalle: 30 %, pH 6.8, 5 ml…"></label>
       <div id="bi-tipos" class="mezclas" style="grid-template-columns: repeat(3, minmax(0, 1fr))"></div>
     </div>
     <div class="pila" style="gap: 8px">

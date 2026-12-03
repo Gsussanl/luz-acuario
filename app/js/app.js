@@ -2,7 +2,7 @@ import { crearBluetooth } from './ble.js';
 import { iniciarAcuario } from './acuario.js';
 import { CANALES, MANUAL, cmdColor, cmdHorario, guardarHorario, ponerHora, dentroDeHorario, encenderSiempre, pasosApagado, PAUSA_APAGADO, horasCompletas } from './protocolo.js';
 
-export const VERSION = '0.9.40-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
+export const VERSION = '0.9.41-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
 const $ = id => document.getElementById(id);
 const COLORES_CSS = ['var(--rojo)', 'var(--verde)', 'var(--azul)', 'var(--uv)'];
 const RAMPAS = [0, 30, 60, 90, 120, 150];
@@ -27,7 +27,7 @@ function guardarLocal() { try { localStorage.setItem('luz-acuario', JSON.stringi
 
 // ---- Avisos ----
 function avisar(texto, error = false) {
-  const a = $('aviso'); a.textContent = texto; a.className = error ? 'error' : '';
+  const a = $('aviso'); a.textContent = texto.replaceAll('m..', 'm.'); /* "8:00 p. m." al final de la frase */ a.className = error ? 'error' : '';
   a.style.animation = 'none'; void a.offsetWidth; a.style.animation = ''; // con el celular acostado en el diseñador flota y se desvanece: reiniciar
 }
 function errorAmigable(e) {
@@ -70,7 +70,7 @@ ble.alCambiar(e => {
   // El paso "Enlaza tu lámpara" del registro muestra el mismo estado: si ya está conectada, se ve.
   const enl = $('enlazar');
   enl.textContent = { conectada: 'Lámpara enlazada', conectando: 'Conectando…', reconectando: 'Reconectando…' }[e.tipo] || 'Conectar lámpara';
-  enl.classList.toggle('prim', e.tipo === 'conectada');
+  enl.classList.toggle('prim', e.tipo !== 'conectada'); $('terminar').classList.toggle('prim', e.tipo === 'conectada');
   if (e.tipo !== 'conectada') enManual = false;
   if (e.tipo === 'conectada') { avisar('Conectada. No se cambió nada en la lámpara.'); try { localStorage.setItem('lampara-enlazada', '1'); } catch { /* modo privado */ } }
   if (e.tipo === 'perdida') avisar('Se perdió la conexión. Acércate a la lámpara y toca "Conectar". Tu horario sigue funcionando: vive en la lámpara.', true);
@@ -239,13 +239,15 @@ $('volver').onclick = e => conBoton(e.currentTarget, 'Volviendo…', async () =>
   const h = estado.horario;
   enManual = true;
   const dentro = dentroDeHorario(h, horaActual());
-  if (await enviar([MANUAL, cmdColor(h.colores), cmdHorario(h)], {}, `De vuelta a tu horario: ${h.encender} a ${h.apagar}.` +
-    (dentro ? '' : ` Ahora está fuera de ese horario, así que se queda apagada hasta las ${h.encender}.`))) {
+  if (await enviar([MANUAL, cmdColor(h.colores), cmdHorario(h)], {}, `De vuelta a tu horario: ${hora(h.encender)} a ${hora(h.apagar)}.` +
+    (dentro ? '' : ` Ahora está fuera de ese horario, así que se queda apagada hasta las ${hora(h.encender)}.`))) {
     dibujarLampara(dentro ? [...h.colores] : [0, 0, 0, 0]);
   }
 });
 
 // ---- Horario ----
+// Como la muestran los campos de hora del teléfono (10:00 a. m. o 10:00).
+const hora = s => new Date(`2000-01-01T${s}`).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 function pintarHorario() {
   const h = estado.horario;
   $('volver').hidden = $('volver-nota').hidden = !estado.guardadoEn; // sin horario guardado no hay a dónde volver (mandaría el de fábrica y la apagaría)
@@ -255,8 +257,8 @@ function pintarHorario() {
   try {
     cmdHorario(h);
     const horas = horasCompletas(h);
-    $('resumen').innerHTML = `<b>${horas.toLocaleString('es')} h</b> de luz completa` +
-      (h.rampaMin ? `<div class="sec">Amanecer desde las ${h.encender} y atardecer hasta las ${h.apagar}, de ${h.rampaMin} min cada uno.</div>` : '');
+    $('resumen').innerHTML = `<b>${horas.toLocaleString('es-MX')} h</b> de luz completa` +
+      (h.rampaMin ? `<div class="sec">Amanecer desde las ${hora(h.encender)} y atardecer hasta las ${hora(h.apagar)}, de ${h.rampaMin} min cada uno.</div>` : '');
     $('guardar').dataset.valido = '1';
   } catch (e) {
     $('resumen').innerHTML = `<span style="color:var(--error)">${escapar(e.message)}</span>`;
@@ -265,7 +267,7 @@ function pintarHorario() {
   $('barras-dia').innerHTML = htmlBarras(h.colores);
   $('color-dia').textContent = h.colores.join(' · ');
   $('guardado').textContent = estado.guardadoEn
-    ? `Guardado en la lámpara el ${new Date(estado.guardadoEn).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' })}.`
+    ? `Guardado en la lámpara el ${new Date(estado.guardadoEn).toLocaleString('es-MX', { dateStyle: 'medium', timeStyle: 'short' })}.`
     : 'Todavía no guardas un horario desde esta app.';
 }
 $('h-encender').addEventListener('change', e => { estado.horario.encender = e.target.value; guardarLocal(); pintarHorario(); });
@@ -283,14 +285,14 @@ $('guardar').onclick = e => {
     if (!await enviar(guardarHorario(h, h.colores))) return;
     enManual = true;
     estado.guardadoEn = Date.now(); guardarLocal(); pintarHorario();
-    acuario?.anotar(`Horario guardado en la lámpara: ${h.encender} a ${h.apagar}, rampa ${h.rampaMin} min, color ${h.colores.join('·')}`);
+    acuario?.anotar(`Horario guardado en la lámpara: ${hora(h.encender)} a ${hora(h.apagar)}, rampa ${h.rampaMin} min, color ${h.colores.join('·')}`);
     const dentro = dentroDeHorario(h, horaActual());
     dibujarLampara(dentro ? [...h.colores] : [0, 0, 0, 0]);
     // 2) La hora va al final: la lámpara se reinicia unos segundos y el Bluetooth se reconecta solo.
     await ble.escribir(ponerHora()).catch(() => {});
-    avisar(`Horario guardado: ${h.encender} a ${h.apagar}. ` + (dentro
+    avisar(`Horario guardado: ${hora(h.encender)} a ${hora(h.apagar)}. ` + (dentro
       ? 'La lámpara puede apagarse unos segundos mientras toma la hora; es normal.'
-      : `Ahora (${horaActual()}) está fuera de tu horario, así que la lámpara se queda apagada hasta las ${h.encender}. Usa "Encender" si la quieres prendida.`));
+      : `Ahora (${hora(horaActual())}) está fuera de tu horario, así que la lámpara se queda apagada hasta las ${hora(h.encender)}. Usa "Encender" si la quieres prendida.`));
   });
 };
 
@@ -346,9 +348,9 @@ function usarHoras(horas) {
   const h = estado.horario;
   const [hh, mm] = h.encender.split(':').map(Number);
   const fin = hh * 60 + mm + Math.round(horas * 60) + 2 * h.rampaMin;
-  if (fin > 24 * 60) return avisar('Con esa hora de encender no caben las horas recomendadas antes de medianoche. Enciende más temprano.', true);
+  if (fin >= 24 * 60) return avisar('Con esa hora de encender no caben las horas recomendadas antes de medianoche. Enciende más temprano.', true);
   h.apagar = aHora(fin); guardarLocal(); pintarHorario(); mostrarPestana('t-horario');
-  avisar(`Apagar a las ${h.apagar}: ${horas.toLocaleString('es')} h de luz completa más amanecer y atardecer. Revisa y toca "Guardar en la lámpara".`);
+  avisar(`Apagar a las ${hora(h.apagar)}: ${horas.toLocaleString('es-MX')} h de luz completa más amanecer y atardecer. Revisa y toca "Guardar en la lámpara".`);
 }
 
 // ---- Inicio ----

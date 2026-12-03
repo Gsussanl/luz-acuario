@@ -869,7 +869,7 @@ export function plantilla(estilo, plantas, { largo = 100, alto = 45 } = {}, cata
   };
   // Sin plantas de tapiz, las de primer plano en matas (Staurogyne, pelo de ángel) cubren el frente; si hay tapiz, acentúan.
   const tapices = alfombras.filter(esTapiz), bajas = plantas.filter(p => p.zona === 'primer' && !esTapiz(p));
-  const frente = (puntos) => { if (tapices.length) { cubrir(tapices); matas(bajas, puntos.map(([x, b, e]) => [x, b, e * 1.5])); } // más grandes: asoman sobre el tapiz
+  const frente = (puntos) => { if (tapices.length) { cubrir(tapices); matas(bajas, puntos.map(([x, b, e]) => [x, b + 1.8, e * 2.4])); } // más al frente y más grandes: si no, el tapiz las tapa
     else matas(bajas, [...puntos, [6, 92.5, 0.8], [14, 92, 0.65], [36, 92.5, 0.75], [48, 92.5, 0.8], [55, 92, 0.6], [66, 92.5, 0.7], [90, 92.5, 0.8], [96, 92, 0.6]]
       .map(([x, b, e]) => [x, b, e * 1.6])); };
   if (estilo === 'iwagumi') {
@@ -1010,7 +1010,7 @@ export function vistaSuperior({ acuario, objetos, catalogo, seleccion = [], sust
     const sel = new Set(malla.elegidos || []);
     puntos = m.cm.map((cm, i) => {
       const px = (i % m.cols) / (m.cols - 1) * largo, py = Math.floor(i / m.cols) / (m.filas - 1) * ancho, si = sel.has(i);
-      return `<circle data-m="${i}" cx="${px}" cy="${py}" r="${si ? 1.6 : 1.1}" fill="${si ? '#63D4B6' : 'rgba(255,255,255,.75)'}" stroke="rgba(0,0,0,.5)" stroke-width=".3"/>` +
+      return `<circle data-m="${i}" cx="${px}" cy="${py}" r="${si ? 1.6 : 1.1}" fill="${si ? '#F2B544' : 'rgba(255,255,255,.75)'}" stroke="rgba(0,0,0,.5)" stroke-width=".3"/>` +
         (si ? `<text x="${px}" y="${py - 2.2}" font-size="2.8" text-anchor="middle" fill="#fff" style="pointer-events:none">${Math.round(cm)}</text>` : '');
     }).join('');
   }
