@@ -788,6 +788,34 @@ export function dibujarFauna(fauna, { largo, alto, sustrato, lugares = {} }) {
   }).join('');
 }
 
+/**
+ * Recorrido de un habitante al animarlo: empieza y termina donde está puesto, mirando hacia donde mira, y nunca sale del agua.
+ * x, y, w, h en % del acuario (y = su base, desde arriba). Devuelve cuadros para Element.animate y cuánto dura la vuelta.
+ * shortcut: los de abajo dan pasos cortos en línea recta; si algún día caminan más, deben seguir el relieve del sustrato.
+ */
+export function nado({ clave, x, y, w, h, rot, esp, tipo }) {
+  const r = azar(`nado-${clave}`); for (let i = 0; i < 5; i++) r();
+  const nada = tipo === 'pez', dir = esp ? -1 : 1, cuadros = [], lado = d => limitar(d, Math.min(0, w / 2 + 1 - x), Math.max(0, 99 - w / 2 - x));
+  let t = 0, dx = 0, dy = 0, mira = dir;
+  const cuadro = (giro = rot) => cuadros.push({ t, dx, dy, mira, giro });
+  const ir = (a, b, giro) => { const largo = Math.abs(a - dx) / w; dx = a; dy = b; t += nada ? 500 + largo * 1100 : 400 + largo * (tipo === 'caracol' ? 16000 : 2200); cuadro(giro); };
+  const voltear = () => { mira = -mira; t += nada ? 450 : 300; cuadro(nada ? 0 : rot); };
+  const pausa = () => { t += 800 + r() * 2600; cuadro(); };
+  cuadro();
+  if (nada) {
+    const vuelo = () => limitar((r() - 0.5) * 9, Math.min(0, h + 6 - y), Math.max(0, 76 - y)), inclina = a => mira * limitar((a - dy) * 2, -8, 8);
+    const lejos = lado(dir * (9 + r() * 11)), atras = lado(-dir * (7 + r() * 11));
+    const tramo = (a, b) => { const m = dx + (a - dx) * (0.4 + r() * 0.2), v = vuelo(); ir(m, v, inclina(v)); ir(a, b, 0); };
+    tramo(lejos, vuelo()); voltear(); tramo(atras, vuelo()); voltear();
+    ir(0, 0, rot);
+  } else {
+    const a = lado(dir * w * (0.4 + r() * 0.5));
+    pausa(); ir(a * 0.5, 0); pausa(); ir(a, 0); pausa(); voltear(); ir(a * 0.4, 0); pausa(); ir(0, 0); voltear(); pausa();
+  }
+  return { ms: Math.round(t), cuadros: cuadros.map(c => ({ offset: c.t / t, easing: 'ease-in-out', rotate: `${c.giro.toFixed(1)}deg`,
+    translate: `${(c.dx / w * 100).toFixed(1)}% ${(c.dy / h * 100).toFixed(1)}%`, transform: `scaleX(${c.mira})` })) };
+}
+
 /** Vista frontal. candados: en el diseñador, lo bloqueado lleva un candado chico en su base (no sale en la imagen guardada). */
 export function vistaFrontal({ acuario, diseno, catalogo, colores, seleccion, candados = false, fauna = [] }) {
   const { largo = 100, alto = 45 } = acuario || {};

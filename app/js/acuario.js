@@ -1,7 +1,7 @@
 // Módulo del acuario: registro, recomendación y bitácora. No sabe nada de Bluetooth;
 // solo le pasa al módulo de luz "usa esta mezcla" o "usa estas horas" cuando el usuario lo pide.
 import { recomendar, horasDeArranque, avisosDeGrupo } from '../../datos/recomendar.js';
-import { MAX_POR_ESPECIE, PAISAJE, seccionesPara, autocompletar, celdasAObjetos, nuevoId, posicionInicial, numerar, avisosDiseno, vistaFrontal, plantilla, PLANTILLAS, vistaSuperior, listaCompras, esAlfombra, PERFILES, archivoPaisaje, SUSTRATOS, tipoSustrato, sustratoAComprar, granos, TEXTURA_CM, aplicarMatriz, OLAS,
+import { MAX_POR_ESPECIE, nado, PAISAJE, seccionesPara, autocompletar, celdasAObjetos, nuevoId, posicionInicial, numerar, avisosDiseno, vistaFrontal, plantilla, PLANTILLAS, vistaSuperior, listaCompras, esAlfombra, PERFILES, archivoPaisaje, SUSTRATOS, tipoSustrato, sustratoAComprar, granos, TEXTURA_CM, aplicarMatriz, OLAS,
   aV3, mallaDesde, suavizar, consejosComposicion, gruposAgregar, resumenCompras, historial, sustituir, profundidadDesdeToque, ladoTarjeta, pasoTecla, apoyo, sobreDesdePunto, dibujarObjeto, ponerSilueta, siluetaDesdeAlfa, esMusgo, soporteDe, bDe, profundidad, planoDe, MALLA, ALTO_MIN, ALTO_AVISO, altoMax, sustratoMasAlto } from './diseno.js';
 
 const CLAVE = 'acuario';
@@ -286,7 +286,31 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
   function dibujar(idContenedor, colores, seleccion) {
     $(idContenedor).innerHTML = vistaFrontal({ acuario: datos.acuario, diseno: diseno(), catalogo: plantas, colores, seleccion, candados: idContenedor === 'di-vista',
       fauna: datos.acuario ? seccionFauna() : [] });
+    if (idContenedor === 'ac-dibujo') nadar();
   }
+  // ---------- Animar habitantes: solo en la pestaña Acuario; el diseñador y "Guardar imagen" siempre los muestran en su lugar ----------
+  let nadoDesde = null; // cuándo empezó (reloj de animaciones); null = quietos
+  function nadar() {
+    const peces = [...$('ac-dibujo').querySelectorAll('.pez')], b = $('ac-animar');
+    b.hidden = !peces.length; b.textContent = nadoDesde === null ? 'Animar' : 'Pausar';
+    if (nadoDesde === null) return;
+    const lista = especies(datos); // mismo inicio para todos: si el dibujo se rehace (cambió la luz), siguen donde iban
+    for (const el of peces) {
+      const p = el.dataset, tipo = lista.find(e => e.id === especieDe(p.pez))?.tipo, w = parseFloat(el.style.width);
+      const { cuadros, ms } = nado({ clave: p.pez, x: +p.x, y: +p.y, w, h: parseFloat(el.style.height), rot: +p.rot, esp: p.esp === '1', tipo });
+      el.animate(cuadros, { duration: ms, iterations: Infinity }).startTime = nadoDesde;
+      if (tipo === 'pez') el.animate({ scale: ['1 1', '.92 1'] }, { duration: 240 + w * 18 + ms % 80, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }).startTime = nadoDesde; // coletazo
+    }
+  }
+  $('ac-animar').onclick = () => {
+    if (nadoDesde === null) { nadoDesde = document.timeline.currentTime; return nadar(); }
+    nadoDesde = null; nadar();
+    for (const el of $('ac-dibujo').querySelectorAll('.pez')) { // regresan a su lugar sin saltar
+      const { translate, rotate, transform } = getComputedStyle(el);
+      el.getAnimations().forEach(a => a.cancel());
+      el.animate([{ translate, rotate, transform }, {}], { duration: 900, easing: 'ease-in-out' });
+    }
+  };
   const seccionFauna = () => seleccion().selH.map(({ especie: h, cantidad: n }) => ({ id: h.id, cm: h.cm, tipo: h.tipo, n, ...fotoDe(datos, h.id) })).filter(x => x.src);
   function automatico() {
     // El estilo Nature se ve mejor (grupos, alfombra sin huecos); si con muchas especies deja alguna fuera, se reparte por zonas.
