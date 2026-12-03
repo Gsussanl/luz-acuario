@@ -97,7 +97,7 @@ export function cajaVisible(d, w, h) {
 }
 
 /** Archivo PNG → { url, p } (imagen chica lista para guardar y su proporción alto/ancho). Los errores traen el texto para mostrar. */
-export async function leerPNG(archivo, max, animal = false) {
+export async function leerPNG(archivo, max, tipo) { // tipo: el del habitante; sin él, es una planta
   const firma = new Uint8Array(await archivo.slice(0, 4).arrayBuffer());
   if (firma.join() !== '137,80,78,71') throw new Error('Tiene que ser un archivo PNG. Las fotos JPG o WebP no sirven aquí.');
   const img = new Image(), dir = URL.createObjectURL(archivo);
@@ -111,8 +111,8 @@ export async function leerPNG(archivo, max, animal = false) {
     const px = g.getImageData(0, 0, c.width, c.height);
     let transparente = false;
     for (let i = 3; i < px.data.length && !transparente; i += 4) transparente = px.data[i] < 128;
-    if (!transparente && !quitarFondo(px.data, c.width, c.height, animal ? 8 : undefined)) throw new Error('Ese PNG no tiene fondo transparente ni liso, así que se vería un recuadro. Usa uno con fondo transparente o blanco.');
-    if (animal) suavizarAletas(px.data, c.width, c.height);
+    if (!transparente && !quitarFondo(px.data, c.width, c.height, tipo ? 8 : undefined)) throw new Error('Ese PNG no tiene fondo transparente ni liso, así que se vería un recuadro. Usa uno con fondo transparente o blanco.');
+    if (tipo?.startsWith('pez')) suavizarAletas(px.data, c.width, c.height);
     g.putImageData(px, 0, 0);
     const caja = cajaVisible(px.data, c.width, c.height);
     if (!caja || caja[2] < 8 || caja[3] < 8) throw new Error('Ese PNG se ve vacío. Prueba con otro.');

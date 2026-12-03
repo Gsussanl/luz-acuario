@@ -173,14 +173,15 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     const archivo = e.target.files[0], enviar = $(`form-${k}`).querySelector('[type=submit]');
     ponerFotoForm(k, null); if (!archivo) return;
     enviar.disabled = true; avisar('');
-    try { ponerFotoForm(k, await leerPNG(archivo, max, k === 'hab')); } catch (err) { e.target.value = ''; avisar(err.message, true); }
+    try { ponerFotoForm(k, await leerPNG(archivo, max, k === 'hab' ? $('hab-tipo').value : undefined)); } catch (err) { e.target.value = ''; avisar(err.message, true); }
     enviar.disabled = false;
   };
+  $('hab-tipo').onchange = () => $('hab-foto').onchange({ target: $('hab-foto') }); // las aletas solo se aclaran en peces
   let fotoPara = null;
   $('foto-fila').onchange = async e => {
     const archivo = e.target.files[0], id = fotoPara; e.target.value = ''; if (!archivo) return;
     try {
-      const foto = await leerPNG(archivo, 400, true);
+      const foto = await leerPNG(archivo, 400, especies(borrador).find(h => h.id === id).tipo);
       (borrador.fotos ??= {})[id] = foto; borrador.habitantes[id] ||= 1; pintarHabitantes();
       avisar('Foto lista. Toca "' + $('ir-paso3').textContent + '" para verla en el dibujo.');
     } catch (err) { avisar(err.message, true); }
@@ -1450,7 +1451,18 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
   // Datos guardados por la versión anterior (sin diseño): arrancar con el automático.
   if (datos.acuario && !datos.diseno) { diseno().objetos = automatico(); guardar(); }
   pintarAcuario(); pintarBitacora();
-  detectarVariantes();
+  cargarFauna(); detectarVariantes();
+
+  /** Fotos de habitantes que trae la app: aparecen solas al guardarlas como app/img/fauna/<id>.png. */
+  async function cargarFauna() {
+    await Promise.all(habitantes.map(h => new Promise(ok => {
+      const i = new Image(), src = `img/fauna/${h.id}.png`;
+      i.onload = () => { faunaApp.set(h.id, { src, p: i.naturalHeight / i.naturalWidth }); ok(); }; i.onerror = ok; i.src = src;
+    })));
+    if (!faunaApp.size) return;
+    pintarAcuario(); if (!$('disenador').hidden) pintarDisenador();
+    if (!$('registro').hidden) pintarHabitantes();
+  }
 
   /**
    * Formas de cada roca o tronco: busca roca-dragon-2.png, -3.png… en app/img/paisaje/.
@@ -1473,11 +1485,6 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
       const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, c.width, c.height);
       ponerSilueta(ruta, siluetaDesdeAlfa(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height));
       cambio = true;
-    })));
-    // Fotos de habitantes que trae la app: aparecen solas al guardarlas como app/img/fauna/<id>.png.
-    await Promise.all(habitantes.map(h => new Promise(ok => {
-      const i = new Image(), src = `img/fauna/${h.id}.png`;
-      i.onload = () => { faunaApp.set(h.id, { src, p: i.naturalHeight / i.naturalWidth }); cambio = true; ok(); }; i.onerror = ok; i.src = src;
     })));
     if (cambio) { pintarAcuario(); if (!$('bienvenida').hidden) pintarBienvenida(); if (!$('disenador').hidden) pintarDisenador(); }
   }
