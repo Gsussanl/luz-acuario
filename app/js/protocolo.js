@@ -56,9 +56,12 @@ export function dentroDeHorario({ encender, apagar }, hora) {
   return hora >= encender && hora < apagar;
 }
 
-/** Encender fuera de horario: ventana 00:00–24:00 (es lo que hace la app oficial al "prender"). */
+/**
+ * Encender fuera de horario: ventana 00:00–24:00 (es lo que hace la app oficial al "prender"). El color se repite al final:
+ * si la lámpara estaba fuera de su ventana, el primero puede apagarse antes de que llegue la ventana nueva.
+ */
 export function encenderSiempre(colores) {
-  return [MANUAL, cmdColor(colores), cmdHorario({ encender: '00:00', apagar: '24:00', rampaMin: 0 })];
+  return [MANUAL, cmdColor(colores), cmdHorario({ encender: '00:00', apagar: '24:00', rampaMin: 0 }), cmdColor(colores)];
 }
 
 /**

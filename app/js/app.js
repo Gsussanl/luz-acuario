@@ -2,7 +2,7 @@ import { crearBluetooth } from './ble.js';
 import { iniciarAcuario } from './acuario.js';
 import { CANALES, MANUAL, cmdColor, cmdHorario, guardarHorario, ponerHora, dentroDeHorario, encenderSiempre, pasosApagado, PAUSA_APAGADO, horasCompletas } from './protocolo.js';
 
-export const VERSION = '0.9.38-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
+export const VERSION = '0.9.39-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
 const $ = id => document.getElementById(id);
 const COLORES_CSS = ['var(--rojo)', 'var(--verde)', 'var(--azul)', 'var(--uv)'];
 const RAMPAS = [0, 30, 60, 90, 120, 150];
@@ -214,27 +214,37 @@ fetch('../datos/mezclas.json').then(r => r.json()).then(d => { mezclasBase = d.c
 
 // ---- Encender / apagar ----
 const apagarSuave = e => conBoton(e.currentTarget, 'Apagando…', async () => {
-  // Recién conectada no se sabe qué tiene: en horario, el color del horario; fuera, la última mezcla.
-  const h = estado.horario, antes = luzEnLampara || (dentroDeHorario(h, horaActual()) ? h.colores : estado.colores);
-  if (await enviar(pasosApagado(antes), { pausa: PAUSA_APAGADO }, 'Apagada. Tu horario la vuelve a encender a su hora.')) dibujarLampara([0, 0, 0, 0]);
+  // Recién conectada no se sabe qué tiene: en horario, el color del horario; fuera o sin horario guardado, la última mezcla.
+  const h = estado.horario, antes = luzEnLampara || (estado.guardadoEn && dentroDeHorario(h, horaActual()) ? h.colores : estado.colores);
+  if (await enviar(pasosApagado(antes), { pausa: PAUSA_APAGADO }, estado.guardadoEn ? 'Apagada. Tu horario la vuelve a encender a su hora.' : 'Apagada. Toca "Encender" cuando la quieras prendida.')) dibujarLampara([0, 0, 0, 0]);
 });
 const encenderAhora = e => conBoton(e.currentTarget, 'Encendiendo…', async () => {
+  // Con la mezcla en 0 (se bajó la potencia hasta apagarla) "encender" mandaría 0: se recupera la mezcla elegida.
+  if (!estado.colores.some(p => p > 0)) {
+    estado.colores = [...[buscarMezcla(estado.activa)?.canales, estado.horario.colores, PREDETERMINADO.colores].find(c => c?.some(p => p > 0))];
+    guardarLocal(); pintarAhora();
+  }
   enManual = true;
-  if (await enviar(encenderSiempre(estado.colores), {}, 'Encendida fuera de horario. Toca "Volver a mi horario" para regresar.')) dibujarLampara([...estado.colores]);
+  // 500 ms, como la app oficial: si se pierde el comando de la ventana, la lámpara vuelve a apagarse.
+  if (await enviar(encenderSiempre(estado.colores), { pausa: 500 }, `Encendida al ${Math.max(...estado.colores)} %. ` +
+    (estado.guardadoEn ? 'Toca "Volver a mi horario" para regresar.' : 'Se queda así hasta que la apagues.'))) dibujarLampara([...estado.colores]);
 });
 $('apagar').onclick = $('ac-apagar').onclick = apagarSuave;
 $('encender').onclick = $('ac-encender').onclick = encenderAhora;
 $('volver').onclick = e => conBoton(e.currentTarget, 'Volviendo…', async () => {
   const h = estado.horario;
   enManual = true;
-  if (await enviar([MANUAL, cmdColor(h.colores), cmdHorario(h)], {}, `De vuelta a tu horario: ${h.encender} a ${h.apagar}.`)) {
-    dibujarLampara(dentroDeHorario(h, horaActual()) ? [...h.colores] : [0, 0, 0, 0]);
+  const dentro = dentroDeHorario(h, horaActual());
+  if (await enviar([MANUAL, cmdColor(h.colores), cmdHorario(h)], {}, `De vuelta a tu horario: ${h.encender} a ${h.apagar}.` +
+    (dentro ? '' : ` Ahora está fuera de ese horario, así que se queda apagada hasta las ${h.encender}.`))) {
+    dibujarLampara(dentro ? [...h.colores] : [0, 0, 0, 0]);
   }
 });
 
 // ---- Horario ----
 function pintarHorario() {
   const h = estado.horario;
+  $('volver').hidden = !estado.guardadoEn; // sin horario guardado no hay a dónde volver (mandaría el de fábrica y la apagaría)
   $('h-encender').value = h.encender; $('h-apagar').value = h.apagar;
   $('rampas').innerHTML = RAMPAS.map(m =>
     `<button type="button" class="chip" data-r="${m}" aria-pressed="${m === h.rampaMin}">${m === 0 ? 'Sin' : m < 60 ? `${m} m` : `${m / 60} h`}</button>`).join('');
@@ -287,7 +297,7 @@ $('simular').onclick = async () => {
   if (!requiereLampara()) return;
   simulando = true;
   $('simular').textContent = 'Detener'; $('sim-barra').hidden = false;
-  const c = estado.horario.colores, PASO = 1500;
+  const c = estado.horario.colores, PASO = 1500, antes = luzEnLampara || estado.colores;
   // 0→100 % en 40 s, 100 % por 45 s, 100→0 % en 40 s, a oscuras 10 s
   const fases = [['Amanecer', 27, i => i / 26], ['Día', 30, () => 1], ['Atardecer', 27, i => 1 - i / 26], ['Noche', 7, () => 0]];
   const total = fases.reduce((s, f) => s + f[1], 0);
@@ -308,7 +318,11 @@ $('simular').onclick = async () => {
   simulando = false;
   $('simular').textContent = 'Simular'; $('sim-barra').hidden = true; $('sim-estado').textContent = '';
   pintarAhora();
-  // Regresar al horario guardado para que la lámpara no se quede en el último paso.
+  // Regresar a como estaba, para que la lámpara no se quede en el último paso. Sin horario guardado, solo el color de antes.
+  if (!estado.guardadoEn) {
+    if (ble.conectada() && await enviar([cmdColor(antes)], {}, 'Fin de la simulación. La lámpara volvió a la luz que tenías.')) dibujarLampara([...antes]);
+    return;
+  }
   const h = estado.horario;
   if (ble.conectada() && await enviar([MANUAL, cmdColor(h.colores), cmdHorario(h)], {},
     fueDetenida ? 'Simulación detenida. La lámpara volvió a tu horario.' : 'Fin de la simulación. La lámpara volvió a tu horario.')) {
