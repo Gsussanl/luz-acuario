@@ -173,14 +173,14 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     const archivo = e.target.files[0], enviar = $(`form-${k}`).querySelector('[type=submit]');
     ponerFotoForm(k, null); if (!archivo) return;
     enviar.disabled = true; avisar('');
-    try { ponerFotoForm(k, await leerPNG(archivo, max)); } catch (err) { e.target.value = ''; avisar(err.message, true); }
+    try { ponerFotoForm(k, await leerPNG(archivo, max, k === 'hab')); } catch (err) { e.target.value = ''; avisar(err.message, true); }
     enviar.disabled = false;
   };
   let fotoPara = null;
   $('foto-fila').onchange = async e => {
     const archivo = e.target.files[0], id = fotoPara; e.target.value = ''; if (!archivo) return;
     try {
-      const foto = await leerPNG(archivo, 400);
+      const foto = await leerPNG(archivo, 400, true);
       (borrador.fotos ??= {})[id] = foto; borrador.habitantes[id] ||= 1; pintarHabitantes();
       avisar('Foto lista. Toca "' + $('ir-paso3').textContent + '" para verla en el dibujo.');
     } catch (err) { avisar(err.message, true); }
