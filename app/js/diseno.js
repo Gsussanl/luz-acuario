@@ -771,7 +771,8 @@ export function dibujarFauna(fauna, { largo, alto, sustrato }) {
     const r = azar(`fauna-${id}`); for (let i = 0; i < 5; i++) r(); // los primeros valores de semillas parecidas se parecen
     const nada = tipo === 'pez', g = nada ? grupo++ : 0, cx = 22 + (0.75 + g * 0.618) % 1 * 56, cy = 24 + (0.5 + g * 0.414) % 1 * 28, // cada especie en su zona, sin encimarse
       espejo = r() < 0.5, cuantos = Math.min(n, MAX_POR_ESPECIE);
-    const ancho = cm / largo * 100, abre = Math.min(38, ancho * (1 + Math.sqrt(cuantos)) * 0.9);
+    // shortcut: en las fotos de camarón el cuerpo ocupa ~81 % del ancho y el resto son antenas; medir cada foto si alguna sale muy distinta.
+    const ancho = cm / (tipo === 'camaron' ? 0.81 : 1) / largo * 100, abre = Math.min(38, ancho * (1 + Math.sqrt(cuantos)) * 0.9);
     return Array.from({ length: cuantos }, (_, i) => {
       const k = nada ? 0 : abajo++;                                            // los de abajo se reparten entre todas las especies, sin amontonarse
       const d = nada ? 0.5 + r() * 0.45 : 0.52 + (0.3 + k * 0.755) % 1 * 0.45;                    // qué tan al frente (los peces, delante de troncos y tallos)
