@@ -29,6 +29,16 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
   /** Catálogo más los que agregó la persona (se guardan con su acuario). */
   const especies = d => [...(d.habitantesPropios || []), ...habitantes];
 
+  /** Plantas que agregó la persona ({ id, nombre, como }): entran al catálogo con los datos y el dibujo de la planta a la que se parecen. */
+  function ponerPropias(d) {
+    const propias = (d.plantasPropias || []).map(x => {
+      const base = plantas.find(p => p.id === x.como);
+      return base && { ...base, id: x.id, nombre: x.nombre, cientifico: '', nota: '', img: base.id, propia: true };
+    }).filter(Boolean);
+    plantas.splice(0, plantas.length, ...propias, ...plantas.filter(p => !p.propia));
+  }
+  ponerPropias(datos);
+
   function cargar() {
     try { return { acuario: null, plantas: [], habitantes: {}, bitacora: [], ...JSON.parse(localStorage.getItem(CLAVE) || '{}') }; }
     catch { return { acuario: null, plantas: [], habitantes: {}, bitacora: [] }; }
@@ -41,7 +51,12 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
 
   // ---------- Primer uso / editar ----------
   let borrador = null;
-  function abrirRegistro(paso = 1) {
+  let solo = ''; // desde Acuario se abre solo una parte del paso 2: 'plantas' o 'habitantes'
+  function abrirRegistro(paso = 1, parte = '') {
+    solo = parte;
+    document.querySelector('#registro .progreso').hidden = $('p2-titulo').hidden = $('p2-nota').hidden = !!solo;
+    $('p2-plantas').hidden = solo === 'habitantes'; $('p2-habitantes').hidden = solo === 'plantas';
+    $('volver-paso1').textContent = solo ? 'Cancelar' : 'Atrás'; $('ir-paso3').textContent = solo ? 'Guardar' : 'Siguiente';
     borrador = structuredClone(datos);
     borrador.acuario ??= { nombre: 'Mi acuario', largo: 100, ancho: 35, alto: 45, tipo: 'co2', fecha: hoyISO() };
     const a = borrador.acuario;
@@ -51,7 +66,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     sustratoElegido = !!a.sustrato;
     $('a-fecha').value = a.fecha === hoyISO() ? '' : a.fecha;
     $('a-montando').setAttribute('aria-pressed', a.fecha === hoyISO());
-    $('buscar-planta').value = $('buscar-habitante').value = ''; habitantesTodos = false; abrirFormHab(false);
+    $('buscar-planta').value = $('buscar-habitante').value = ''; habitantesTodos = registroCompleto = false; abrirForm('hab', false); abrirForm('pl', false);
     pintarLitros(); pintarSeleccion();
     $('registro').hidden = false; $('nav').hidden = true; $('bienvenida').hidden = true;
     document.querySelectorAll('main > section[id^="tab-"]').forEach(s => { s.hidden = true; });
@@ -104,7 +119,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     $('lista-plantas').innerHTML = (cortar ? visibles.slice(0, pocas) : visibles).map(p =>
       `<button type="button" class="chip planta" data-p="${p.id}" aria-pressed="${elegida(p)}">${escapar(p.nombre)}</button>`).join('')
       + (cortar ? `<button type="button" class="chip" data-todas>Ver todas (${visibles.length})…</button>` : '')
-      || '<span class="sec">No hay plantas con ese nombre en el catálogo.</span>';
+      || '<span class="sec">No está en la lista. Agrégala aquí abajo.</span>';
     $('n-plantas').textContent = `${borrador.plantas.length} elegida${borrador.plantas.length === 1 ? '' : 's'}`;
     pintarHabitantes();
   }
@@ -131,13 +146,34 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
   }
   $('buscar-habitante').addEventListener('input', pintarHabitantes);
   // Habitante que no está en el catálogo: se guarda con el acuario y cuenta para los avisos como cualquier otro.
-  function abrirFormHab(si) {
-    $('form-hab').hidden = !si; $('hab-nuevo').hidden = si; $('hab-nuevo').setAttribute('aria-expanded', si);
-    $('form-hab').reset();
-    if (si) { $('hab-nombre').value = $('buscar-habitante').value.trim(); $('hab-nombre').focus(); }
+  function abrirForm(k, si) { // k: 'hab' (habitante) o 'pl' (planta)
+    const boton = $(k === 'hab' ? 'hab-nuevo' : 'pl-nueva');
+    $(`form-${k}`).hidden = !si; boton.hidden = si; boton.setAttribute('aria-expanded', si);
+    $(`form-${k}`).reset();
+    if (si) { $(`${k}-nombre`).value = $(k === 'hab' ? 'buscar-habitante' : 'buscar-planta').value.trim(); $(`${k}-nombre`).focus(); }
   }
-  $('hab-nuevo').onclick = () => abrirFormHab(true);
-  $('hab-cancelar').onclick = () => abrirFormHab(false);
+  $('hab-nuevo').onclick = () => abrirForm('hab', true);
+  $('hab-cancelar').onclick = () => abrirForm('hab', false);
+  $('pl-nueva').onclick = () => abrirForm('pl', true);
+  $('pl-cancelar').onclick = () => abrirForm('pl', false);
+  $('pl-como').innerHTML = '<option value="">Elige una planta</option>' + gruposAgregar(plantas.filter(p => !p.propia)).filter(g => g.items[0]?.planta).map(g =>
+    `<optgroup label="${g.nombre}">${g.items.map(x => `<option value="${x.planta}">${escapar(x.texto)}</option>`).join('')}</optgroup>`).join('');
+  $('form-pl').onsubmit = e => {
+    e.preventDefault();
+    const nombre = $('pl-nombre').value.trim();
+    if (!nombre) return avisar('Escribe el nombre de la planta.', true);
+    let p = plantas.find(x => normal(x.nombre) === normal(nombre));
+    const repetida = !!p;
+    if (!p) {
+      p = { id: `mia-${Date.now().toString(36)}`, nombre, como: $('pl-como').value };
+      borrador.plantasPropias = [p, ...(borrador.plantasPropias || [])];
+      ponerPropias(borrador);
+    }
+    if (!borrador.plantas.includes(p.id)) borrador.plantas.push(p.id);
+    $('buscar-planta').value = ''; abrirForm('pl', false); pintarSeleccion();
+    avisar(repetida ? `${p.nombre} ya estaba en la lista: quedó elegida.` : `${p.nombre} agregada.`);
+    $('lista-plantas').querySelector(`[data-p="${p.id}"]`)?.focus();
+  };
   $('form-hab').onsubmit = e => {
     e.preventDefault();
     const nombre = $('hab-nombre').value.trim(), tipo = $('hab-tipo').value;
@@ -150,7 +186,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
       borrador.habitantesPropios = [h, ...(borrador.habitantesPropios || [])];
     }
     borrador.habitantes[h.id] ||= 1;
-    $('buscar-habitante').value = ''; abrirFormHab(false); pintarHabitantes();
+    $('buscar-habitante').value = ''; abrirForm('hab', false); pintarHabitantes();
     avisar(repetido ? `${h.nombre} ya estaba en la lista.` : `${h.nombre} agregado. Ajusta cuántos tienes con + y −.`);
     $('lista-habitantes').querySelector(`[data-h="${h.id}"][data-d="1"]`)?.focus();
   };
@@ -172,28 +208,37 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
   });
 
   $('ir-paso2').onclick = () => { if (leerPaso1()) irAPaso(2); };
-  $('volver-paso1').onclick = () => irAPaso(1);
+  $('volver-paso1').onclick = () => {
+    if (!solo) return irAPaso(1);
+    ponerPropias(datos); avisar(''); $('registro').hidden = true; $('nav').hidden = false; mostrarPestana('t-acuario');
+  };
   $('ir-paso3').onclick = () => {
-    if (!$('form-hab').hidden && $('hab-nombre').value.trim()) { // lo que se quedó escrito sin tocar "Agregar" no se pierde
-      if (!$('form-hab').reportValidity()) return;
-      $('form-hab').requestSubmit();
+    for (const k of ['pl', 'hab']) if (!$(`form-${k}`).hidden && $(`${k}-nombre`).value.trim()) { // lo que se quedó escrito sin tocar "Agregar" no se pierde
+      if (!$(`form-${k}`).reportValidity()) return;
+      $(`form-${k}`).requestSubmit();
     }
-    irAPaso(3);
+    if (solo) $('terminar').click(); else irAPaso(3);
   };
   $('volver-paso2').onclick = () => irAPaso(2);
   $('enlazar').onclick = alConectar;
   $('terminar').onclick = () => {
     const nuevo = !datos.acuario;
     borrador.habitantesPropios = (borrador.habitantesPropios || []).filter(h => borrador.habitantes[h.id]);
-    datos = borrador;
+    // Las plantas propias que ya no se usan ni en la lista ni en el diseño se quitan.
+    borrador.plantasPropias = (borrador.plantasPropias || []).filter(p => borrador.plantas.includes(p.id) || borrador.diseno?.objetos?.some(o => o.planta === p.id));
+    const nuevas = borrador.plantas.filter(id => !datos.plantas.includes(id)).map(id => plantas.find(p => p.id === id)?.nombre).filter(Boolean);
+    datos = borrador; ponerPropias(datos);
     // Diseño inicial automático para que la vista no salga vacía; el usuario lo ajusta en el diseñador.
     if (nuevo || !diseno().objetos.length) diseno().objetos = automatico();
     guardar();
     $('registro').hidden = true; $('nav').hidden = false;
     pintarAcuario(); mostrarPestana('t-acuario');
-    avisar(`Listo: ${datos.acuario.nombre} registrado. Toca el dibujo para acomodar tus plantas.`);
+    avisar(!solo ? `Listo: ${datos.acuario.nombre} registrado. Toca el dibujo para acomodar tus plantas.`
+      : nuevas.length ? `Guardado. Para poner ${nuevas.length > 2 ? 'las plantas nuevas' : nuevas.join(' y ')} en el dibujo, tócalo y búscala${nuevas.length > 1 ? 's' : ''} en "Agregar".` : 'Guardado.');
   };
   $('editar-acuario').onclick = () => abrirRegistro(1);
+  $('ac-mas-plantas').onclick = () => abrirRegistro(2, 'plantas');
+  $('ac-mas-habitantes').onclick = () => abrirRegistro(2, 'habitantes');
 
   // ---------- Pestaña Acuario ----------
   function seleccion() {

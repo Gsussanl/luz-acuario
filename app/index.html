@@ -83,6 +83,7 @@
   #paso1 { gap: 24px; } #registro fieldset { border: none; margin: 0; padding: 0; gap: 8px; min-width: 0; }
   main:has(> :is(#bienvenida, #registro):not([hidden])) #chip { display: none; } /* ahí se conecta en el paso 3 */
   #sim-estado:empty { display: none; }
+  #paso2:has(form:not([hidden])) > .fila { display: none; } /* con el formulario abierto, solo sus botones */
   .opcion { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sup); cursor: pointer; }
   .opcion:has(input:checked) { border-color: var(--acento); }
   .opcion input { width: 20px; height: 20px; accent-color: var(--acento); margin: 0; }
@@ -561,14 +562,24 @@
     </div>
 
     <div id="paso2" class="pila" hidden>
-      <h2 style="font-size: 20px">¿Qué tiene tu acuario?</h2>
-      <span class="sec">Con esto te recomendamos luz, CO₂ y abonado. Puedes cambiarlo después.</span>
-      <div class="pila" style="gap: 8px">
+      <h2 id="p2-titulo" style="font-size: 20px">¿Qué tiene tu acuario?</h2>
+      <span id="p2-nota" class="sec">Con esto te recomendamos luz, CO₂ y abonado. Puedes cambiarlo después.</span>
+      <div id="p2-plantas" class="pila" style="gap: 8px">
         <div style="display: flex; justify-content: space-between"><h2>Plantas</h2><span class="sec num" id="n-plantas"></span></div>
         <label class="campo"><span class="solo-lector">Buscar planta</span><input id="buscar-planta" type="search" placeholder="Buscar planta"></label>
         <div id="lista-plantas" class="chips envolver"></div>
+        <button id="pl-nueva" class="btn" type="button" aria-expanded="false" aria-controls="form-pl">Agregar una que no está</button>
+        <form id="form-pl" class="tarjeta pila" hidden>
+          <label class="campo">Nombre<input id="pl-nombre" required maxlength="40" placeholder="Ej. Rotala 'Vietnam'"></label>
+          <label class="campo">Se parece a<select id="pl-como" required></select></label>
+          <span class="sec">De esa planta toma el dibujo, el tamaño y lo que necesita de luz y CO₂.</span>
+          <div class="fila">
+            <button id="pl-cancelar" class="btn" type="button">Cancelar</button>
+            <button class="btn prim" type="submit">Agregar</button>
+          </div>
+        </form>
       </div>
-      <div class="pila" style="gap: 8px">
+      <div id="p2-habitantes" class="pila" style="gap: 8px">
         <div style="display: flex; justify-content: space-between"><h2>Habitantes</h2><span class="sec num" id="n-habitantes"></span></div>
         <label class="campo"><span class="solo-lector">Buscar habitante</span><input id="buscar-habitante" type="search" placeholder="Buscar habitante"></label>
         <div id="lista-habitantes" class="tarjeta lista num" style="padding: 4px 16px"></div>
@@ -622,8 +633,10 @@
     </div>
     <div id="ac-recomendacion" class="pila"></div>
     <div class="tarjeta pila" style="gap: 8px">
-      <h2>Plantas</h2><div id="ac-plantas" class="nombres"></div>
-      <h2 style="margin-top: 8px">Habitantes</h2><div id="ac-habitantes" class="nombres num"></div>
+      <div style="display: flex; justify-content: space-between; align-items: center"><h2>Plantas</h2><button id="ac-mas-plantas" class="chip" type="button" aria-label="Agregar plantas">Agregar</button></div>
+      <div id="ac-plantas" class="nombres"></div>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px"><h2>Habitantes</h2><button id="ac-mas-habitantes" class="chip" type="button" aria-label="Agregar habitantes">Agregar</button></div>
+      <div id="ac-habitantes" class="nombres num"></div>
     </div>
   </section>
 
@@ -715,7 +728,7 @@
       <div id="bi-historial" class="tarjeta lista num" style="padding: 4px 16px"></div>
     </div>
   </section>
-  <p id="version" class="sec num" style="margin: 8px 0 0; text-align: center; font-size: 12px"></p>
+  <p id="version" class="sec num" style="margin: 8px auto 0; text-align: center; font-size: 12px"></p>
 </main>
 
 <nav id="nav" role="tablist" aria-label="Secciones" hidden>

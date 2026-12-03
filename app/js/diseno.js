@@ -569,7 +569,7 @@ function musgoEnPieza(o, p, ctx, filtro, color) {
     const sube = hm * 0.4, sw = m.dw / wm, sh = m.dh / hm, ox = (-m.dw / 2 - (lx - wm / 2)) / wm, oy = (ly + hm - m.dh - sube) / hm;
     const pos = (o, s) => Math.abs(1 - s) < 1e-3 ? 0 : o / (1 - s) * 100;   // mask-position en % (alinea o con su caja)
     const w = wm / largo * 100, h = hm / alto * 100;
-    return imagen(`img/plantas/${p.id}.png`, k ? '' : p.nombre, color,
+    return imagen(`img/plantas/${p.img || p.id}.png`, k ? '' : p.nombre, color,
       conFiltro(`left:${v.x - w / 2}%;width:${w}%;bottom:${100 - v.y}%;height:${h}%;z-index:${m.zRoca + 2 + Math.max(0, o.sobre.z || 0) + (o.orden || 0) * 30}` +
       `;--mi:url(${ruta});--ms:${(sw * 100).toFixed(2)}% ${(sh * 100).toFixed(2)}%;--mp:${pos(ox, sw).toFixed(2)}% ${pos(oy, sh).toFixed(2)}%` +
       giro(m.r.rot, m.r.espejo), filtro), o.id, undefined,
@@ -621,7 +621,7 @@ export function dibujarObjeto(o, ctx) {
       const colgar = cuelga * alturaSustrato(ctx.sustrato, xa, 1) * (1 - TIERRA_AL_FRENTE) / alto * 100;
       // Cada copia un poco más arriba o abajo (hasta ~2 %; menos en las del vidrio): los bordes de las filas no forman franjas.
       const yc = Math.min(100, yArena(ctx.sustrato, xa, b, alto) + dy * (cuelga ? 1 : 4) + colgar), fc = f * (1 - 0.07 * Math.min(i, 2));
-      return imagen(`img/plantas/${p.id}.png`, i || n ? '' : p.nombre, color,
+      return imagen(`img/plantas/${p.img || p.id}.png`, i || n ? '' : p.nombre, color,
         conFiltro(`left:${xc - w / 2}%;width:${w}%;bottom:${100 - yc}%;height:${w * prop * largo / alto * fc}%;z-index:${capa(b, 2) + orden};--m:var(--ola${(ola + i) % OLAS.length})` +
         giro(o.rot, (espejo !== (i % 2 === 1)) !== (voltear < 0)), filtroColor(o.color, profundidad(b), ctx.profundidad !== false)), o.id, (ola + i) % OLAS.length);
     })).join('');
@@ -630,7 +630,7 @@ export function dibujarObjeto(o, ctx) {
   if (esMusgo(p) && ap.unido) return musgoEnPieza(o, p, ctx, filtro, color);
   return (plana || ap.unido ? '' : sombra(ap.x, anchoSec * (o.escala || 1) * 1.1, ap.y, z, o.id)) +
     copiasVariadas(p, ap.unido ? 'medio' : planoDe(o.b), o.id, ap.x, anchoSec * (o.escala || 1), o.copias).map(({ dx, w, f, espejo, rot = 0 }, n) =>
-      imagen(`img/plantas/${p.id}.png`, n ? '' : p.nombre, color,
+      imagen(`img/plantas/${p.img || p.id}.png`, n ? '' : p.nombre, color,
         conFiltro(`left:${ap.x + dx * voltear - w / 2}%;width:${w}%;bottom:${abajo}%;height:${h * f}%;z-index:${z}` +
         giro((o.rot || 0) + rot, espejo !== (voltear < 0)), filtro), o.id)).join('');
 }
