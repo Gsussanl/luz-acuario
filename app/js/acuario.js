@@ -1,7 +1,7 @@
 // Módulo del acuario: registro, recomendación y bitácora. No sabe nada de Bluetooth;
 // solo le pasa al módulo de luz "usa esta mezcla" o "usa estas horas" cuando el usuario lo pide.
 import { recomendar, horasDeArranque, avisosDeGrupo } from '../../datos/recomendar.js';
-import { PAISAJE, seccionesPara, autocompletar, celdasAObjetos, nuevoId, posicionInicial, numerar, avisosDiseno, vistaFrontal, plantilla, PLANTILLAS, vistaSuperior, listaCompras, esAlfombra, PERFILES, archivoPaisaje, SUSTRATOS, tipoSustrato, sustratoAComprar, granos, TEXTURA_CM, aplicarMatriz, OLAS,
+import { MAX_POR_ESPECIE, PAISAJE, seccionesPara, autocompletar, celdasAObjetos, nuevoId, posicionInicial, numerar, avisosDiseno, vistaFrontal, plantilla, PLANTILLAS, vistaSuperior, listaCompras, esAlfombra, PERFILES, archivoPaisaje, SUSTRATOS, tipoSustrato, sustratoAComprar, granos, TEXTURA_CM, aplicarMatriz, OLAS,
   aV3, mallaDesde, suavizar, consejosComposicion, gruposAgregar, resumenCompras, historial, sustituir, profundidadDesdeToque, ladoTarjeta, pasoTecla, apoyo, sobreDesdePunto, dibujarObjeto, ponerSilueta, siluetaDesdeAlfa, esMusgo, soporteDe, bDe, profundidad, planoDe, MALLA, ALTO_MIN, ALTO_AVISO, altoMax, sustratoMasAlto } from './diseno.js';
 
 const CLAVE = 'acuario';
@@ -344,15 +344,16 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     document.querySelectorAll('main > section[id^="tab-"]').forEach(s => { s.hidden = true; });
     elegir(null); varios = false; editandoMalla = false; puntos = new Set(); poniendo = null; $('di-vista').classList.remove('tercios');
     panelInm = ''; cerrarMapa(); for (const k in posiciones) delete posiciones[k]; pintarInmersivo();
-    hist.inicio(JSON.stringify(diseno())); pintarHistorial();
+    diseno(); hist.inicio(estado()); pintarHistorial();
     pintarDisenador(); pintarPoniendo(); ponerZoom(1); scrollTo(0, 0);
   }
   // ---------- Deshacer / rehacer (~30 cambios, mientras el diseñador está abierto) ----------
-  function anotarCambio() { hist.cambio(JSON.stringify(datos.diseno)); pintarHistorial(); }
+  const estado = () => JSON.stringify({ diseno: datos.diseno, habitantes: datos.habitantes }); // también cuántos habitantes: se agregan y quitan aquí
+  function anotarCambio() { hist.cambio(estado()); pintarHistorial(); }
   function pintarHistorial() { $('di-deshacer').disabled = !hist.puede.deshacer; $('di-rehacer').disabled = !hist.puede.rehacer; }
   function volverA(s) {
     if (s == null) return;
-    datos.diseno = JSON.parse(s); elegir(null); editandoMalla = false; puntos = new Set();
+    Object.assign(datos, JSON.parse(s)); elegir(null); editandoMalla = false; puntos = new Set();
     guardar(); pintarDisenador();
   }
   $('di-deshacer').onclick = () => volverA(hist.deshacer());
@@ -404,7 +405,19 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
    * Agregar compacto: el buscador (recorre todo el catálogo, rocas y troncos), una fila "En tu acuario" (máximo 6)
    * y "Ver todas": el catálogo agrupado por tipo, cada grupo plegado.
    */
-  function pintarPaleta() { $('di-paleta').innerHTML = htmlPaleta($('di-buscar').value, verTodas); }
+  function pintarPaleta() {
+    const plantasHtml = htmlPaleta($('di-buscar').value, verTodas), hab = htmlHabitantes($('di-buscar').value);
+    $('di-paleta').innerHTML = (plantasHtml.includes('data-agregar') || !hab ? plantasHtml : '') + hab; // "Nada con ese nombre" solo si tampoco hay habitantes
+  }
+  let verHabitantes = false;
+  /** Habitantes en "Agregar": los del acuario con su cantidad y, al abrir la lista o buscar, los demás (primero los que tienen foto). */
+  function htmlHabitantes(texto) {
+    const f = normal(texto), n = h => datos.habitantes[h.id] || 0, foto = h => !!fotoDe(datos, h.id);
+    const lista = especies(datos).filter(h => f ? normal(h.nombre).includes(f) : verHabitantes || n(h)).sort((a, b) => !!n(b) - !!n(a) || foto(b) - foto(a));
+    if (f && !lista.length) return '';
+    return `<span class="sec">Habitantes</span><div class="chips envolver">${lista.map(h => `<button type="button" class="chip planta" data-habitante="${h.id}">+ ${escapar(h.nombre)}${n(h) ? ` <span class="sec num">${n(h)}</span>` : foto(h) ? '' : ' <span class="sec">(sin foto)</span>'}</button>`).join('')}
+      ${f ? '' : `<button type="button" class="chip" data-ver-hab aria-expanded="${verHabitantes}">${verHabitantes ? 'Ocultar la lista' : 'Ver todos'}</button>`}<button type="button" class="chip" data-otro-hab>Otro o subir foto</button></div>`;
+  }
   /** Chips de la paleta. tipo: 'planta' o 'paisaje' para mostrar solo eso (al cambiar una cosa por otra). */
   function htmlPaleta(texto, ver, tipo) {
     const { selP } = seleccion();
@@ -548,6 +561,9 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
 
   $('di-paleta').addEventListener('click', e => {
     if (e.target.closest('[data-todas]')) { verTodas = !verTodas; return pintarPaleta(); }
+    if (e.target.closest('[data-ver-hab]')) { verHabitantes = !verHabitantes; return pintarPaleta(); }
+    if (e.target.closest('[data-otro-hab]')) { $('di-listo').click(); return abrirRegistro(2, 'habitantes'); }
+    const hab = e.target.closest('[data-habitante]'); if (hab) return agregarHabitante(hab.dataset.habitante);
     const b = e.target.closest('[data-agregar]'); if (!b) return;
     poniendo = JSON.parse(b.dataset.agregar); panelInm = ''; pintarPoniendo(); pintarPanelInm();
     $('di-vista').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -831,6 +847,40 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     $('di-pez-t').textContent = `${especie.nombre}: arrástra${pezGrupo ? 'los' : 'lo'}`;
     $('di-pez-grupo').hidden = cantidad < 2; $('di-pez-grupo').setAttribute('aria-pressed', pezGrupo);
   }
+  /** Fija dónde está cada habitante: al agregar o quitar uno, los demás no se mueven. */
+  function fijarPeces() {
+    const lugares = diseno().fauna ??= {};
+    for (const { dataset: p } of $('di-vista').querySelectorAll('.pez')) lugares[p.pez] = { x: +p.x, y: +p.y, rot: +p.rot, esp: p.esp === '1' };
+    return lugares;
+  }
+  function agregarHabitante(id) {
+    const lugares = fijarPeces(), n = datos.habitantes[id] = (datos.habitantes[id] || 0) + 1, nombre = especies(datos).find(h => h.id === id).nombre;
+    delete lugares[`${id}.${n - 1}`]; // el nuevo, en su lugar automático
+    const foto = fotoDe(datos, id), seVe = foto && n <= MAX_POR_ESPECIE;
+    poniendo = null; pintarPoniendo(); elegir(null); varios = false; if (seVe) pez = `${id}.${n - 1}`;
+    const ok = guardar(); pintarDisenador();
+    if (ok) avisar(seVe ? '' : !foto ? `${nombre}: ya tienes ${n}. No sale en el dibujo porque no tiene foto; súbela en "Otro o subir foto".` : `${nombre}: ya tienes ${n}. En el dibujo salen ${MAX_POR_ESPECIE} como máximo.`);
+  }
+  $('di-pez-quitar').onclick = () => {
+    const id = especieDe(pez), lugares = fijarPeces(), n = datos.habitantes[id];
+    if (pezGrupo || n < 2) { delete datos.habitantes[id]; for (const k of Object.keys(lugares)) if (especieDe(k) === id) delete lugares[k]; }
+    else { // los que siguen toman su número, cada uno con su lugar
+      for (let i = +pez.slice(id.length + 1); i < n; i++) { const sig = lugares[`${id}.${i + 1}`]; if (sig) lugares[`${id}.${i}`] = sig; else delete lugares[`${id}.${i}`]; }
+      datos.habitantes[id] = n - 1;
+    }
+    elegir(null); guardar(); pintarDisenador();
+  };
+  /** Cambia hacia dónde van los elegidos: cambio(datos actuales) → { rot, esp }. */
+  function orientar(cambio) {
+    const lugares = diseno().fauna ??= {};
+    for (const { dataset: p } of pecesElegidos()) lugares[p.pez] = { ...lugares[p.pez], ...cambio({ rot: +p.rot, esp: p.esp === '1' }) };
+    guardar(); pintarDisenador();
+  }
+  $('di-pez-voltear').onclick = () => { // en grupo, todos quedan mirando al mismo lado
+    const esp = $('di-vista').querySelector(`[data-pez="${pez}"]`).dataset.esp !== '1';
+    orientar(p => ({ esp, rot: p.esp === esp ? p.rot : -p.rot }));
+  };
+  for (const [id, g] of [['di-pez-izq', -15], ['di-pez-der', 15]]) $(id).onclick = () => orientar(p => ({ rot: (p.rot + g + 540) % 360 - 180 }));
   $('di-pez-grupo').onclick = () => { pezGrupo = !pezGrupo; pintarDisenador(); };
   $('di-pez-listo').onclick = () => { elegir(null); pintarDisenador(); };
   /** El habitante más cercano al dedo, con un margen para los muy chicos. Si uno elegido está ahí, gana. */
@@ -856,7 +906,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
       elegir(id); return pintarDisenador();
     }
     const lugares = diseno().fauna ??= {}, red = v => Math.round(v * 10) / 10;
-    for (const p of r.piezas) lugares[p.el.dataset.pez] = { x: red(p.x + r.dx), y: red(p.y + r.dy) };
+    for (const p of r.piezas) lugares[p.el.dataset.pez] = { ...lugares[p.el.dataset.pez], x: red(p.x + r.dx), y: red(p.y + r.dy) };
     guardar(); pintarDisenador();
   }
 
@@ -1047,6 +1097,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
       if (poniendo) { poniendo = null; pintarPoniendo(); } else if (grupo.size || uniendo || pez) { elegir(null); pintarDisenador(); } else return;
       return e.preventDefault();
     }
+    if (pez && (e.key === 'Delete' || e.key === 'Supr')) { e.preventDefault(); return $('di-pez-quitar').click(); }
     if (!grupo.size) return;
     if (e.key === 'Delete' || e.key === 'Supr') { e.preventDefault(); return $('di-borrar').click(); }
     const paso = pasoTecla(e.key, e.shiftKey); if (!paso) return;

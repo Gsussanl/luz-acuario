@@ -91,7 +91,8 @@
   .previa { height: 96px; max-width: 100%; object-fit: contain; align-self: center; }
   .campo input[type=file] { padding: 11px 12px; font-size: 13px; line-height: 24px; } .campo input[type=file]::file-selector-button { font: inherit; color: var(--acento); background: none; border: 0; padding: 0; margin-right: 8px; }
   .vista-frontal img.pez { pointer-events: none; } /* se buscan por cercanía (pezBajoElDedo): son muy chicos para acertarles */
-  #di-pez .chip { flex: none; } #di-pez-t { flex: 1; } #di-pez-grupo[aria-pressed=true] { background: var(--acento); color: var(--bg); }
+  #di-pez { flex-wrap: wrap; gap: 8px; } #di-pez .chip { flex: none; padding: 0 12px; } #di-pez-t { flex: 1; } #di-pez .acciones { display: flex; gap: 8px; width: 100%; }
+  #di-pez-grupo[aria-pressed=true] { background: var(--acento); color: var(--bg); }
   #di-vista img.pez.elegido { filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 4px var(--sol)); }
   .opcion { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sup); cursor: pointer; }
   .opcion:has(input:checked) { border-color: var(--acento); }
@@ -291,8 +292,9 @@
   html.inmersivo #di-panel.abajo { top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); }
   html.inmersivo #disenador[data-panel="agregar"] #di-panel > :not(#di-general, .panel-barra),
   html.inmersivo #disenador[data-panel="agregar"] #di-general > :not(#di-agregar) { display: none; }
-  html.inmersivo #di-pez { width: 320px; font-size: 13px; padding: 4px 8px 4px 12px; gap: 8px; }
   html.inmersivo :is(#di-poner, #di-pez) { position: fixed; z-index: 85; top: calc(8px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); max-width: calc(100% - 340px); }
+  html.inmersivo #di-pez { max-width: none; flex-wrap: nowrap; padding: 4px; } html.inmersivo #di-pez-t { display: none; } html.inmersivo #di-pez .acciones { order: -1; width: auto; }
+  html.inmersivo #disenador[data-panel] #di-pez { right: auto; left: calc(12px + env(safe-area-inset-left)); } /* el panel abierto está a la derecha */
   .panel-barra { justify-content: space-between; gap: 8px; position: sticky; top: -8px; z-index: 1; background: rgba(14,17,20,.95); margin: -8px -12px 0; padding: 4px 12px; }
   .agarradera { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; color: var(--sec); padding: 6px 4px 6px 2px; }
   /* Vista de arriba flotante (tipo mapa): se mueve desde ⋮⋮ y se agranda desde la esquina. */
@@ -318,6 +320,7 @@
   <symbol id="i-candado" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
   <symbol id="i-completa" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></symbol>
   <symbol id="i-reducir" viewBox="0 0 24 24"><path d="M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"/></symbol>
+  <symbol id="i-giro" viewBox="0 0 24 24"><path d="M5 5v4.5h4.5M5.5 9.5A7.5 7.5 0 1 1 4.5 13"/></symbol>
   <symbol id="i-foto" viewBox="0 0 24 24"><path d="M12 16V5M7.5 9.5 12 5l4.5 4.5M5 19h14"/></symbol>
   <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 </svg>
@@ -373,7 +376,16 @@
       <button id="di-b-completa" class="btn solo-inm" type="button" aria-label="Pantalla completa" title="Pantalla completa"><svg class="ico" aria-hidden="true"><use href="#i-completa"/></svg></button>
       <span class="sec">Dos dedos: acercar y mover</span>
     </div>
-    <div id="di-pez" class="poner" role="status" hidden><span id="di-pez-t"></span><button id="di-pez-grupo" class="chip planta" type="button" aria-pressed="false">Todo el grupo</button><button id="di-pez-listo" class="chip" type="button">Listo</button></div>
+    <div id="di-pez" class="poner" hidden>
+      <span id="di-pez-t" role="status"></span><button id="di-pez-listo" class="chip" type="button">Listo</button>
+      <div class="acciones">
+        <button id="di-pez-grupo" class="chip planta" type="button" aria-pressed="false" aria-label="Todo el grupo">Grupo</button>
+        <button id="di-pez-voltear" class="chip" type="button">Voltear</button>
+        <button id="di-pez-izq" class="chip" type="button" aria-label="Inclinar a la izquierda" title="Inclinar a la izquierda"><svg class="ico" aria-hidden="true"><use href="#i-giro"/></svg></button>
+        <button id="di-pez-der" class="chip" type="button" aria-label="Inclinar a la derecha" title="Inclinar a la derecha"><svg class="ico" aria-hidden="true" style="transform: scaleX(-1)"><use href="#i-giro"/></svg></button>
+        <button id="di-pez-quitar" class="chip" type="button">Quitar</button>
+      </div>
+    </div>
     <span id="di-faltan" class="sec"></span>
     </div>
     <div id="di-panel" class="di-der pila">
@@ -383,7 +395,7 @@
       <ul class="ayuda sec">
         <li>Si hay algo encima, toca otra vez para elegir lo de atrás.</li>
         <li>Hacia abajo queda más al frente. Todo se apoya en la arena.</li>
-        <li>Los habitantes también se mueven: toca uno y arrástralo, solo o con todo su grupo.</li>
+        <li>Los habitantes también se mueven: toca uno y arrástralo, solo o con todo su grupo. Con los botones cambias hacia dónde van.</li>
         <li>Para poner una planta sobre una roca o tronco, elígela, toca "Unir a roca o tronco" y luego el punto exacto.</li>
       </ul>
     </details>
@@ -462,7 +474,7 @@
     </details>
     <div id="di-agregar" class="pila" style="gap: 8px">
       <h2>Agregar</h2>
-      <label class="campo"><span class="solo-lector">Buscar planta, roca o tronco</span><input id="di-buscar" type="search" placeholder="Buscar planta, roca o tronco"></label>
+      <label class="campo"><span class="solo-lector">Buscar planta, roca, tronco o habitante</span><input id="di-buscar" type="search" placeholder="Buscar planta, roca, tronco o pez"></label>
       <div id="di-paleta" class="pila" style="gap: 8px"></div>
     </div>
     <div class="pila" style="gap: 8px">
