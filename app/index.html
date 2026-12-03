@@ -84,6 +84,13 @@
   main:has(> :is(#bienvenida, #registro):not([hidden])) #chip { display: none; } /* ahí se conecta en el paso 3 */
   #sim-estado:empty { display: none; }
   #paso2:has(form:not([hidden])) > .fila { display: none; } /* con el formulario abierto, solo sus botones */
+  main:has(> #registro:not([hidden])) > #aviso { position: sticky; top: 8px; z-index: 30; } /* las listas son largas: que el aviso se vea */
+  #lista-habitantes > * { gap: 8px; }
+  .foto { width: 48px; height: 48px; flex: none; padding: 4px; border-radius: 8px; border: 1px dashed var(--linea); background: none; color: var(--sec); font-size: 12px; line-height: 1; display: grid; place-content: center; justify-items: center; gap: 4px; }
+  .foto:has(img) { border-style: solid; background: var(--sup2); } .foto img { width: 38px; height: 38px; object-fit: contain; }
+  .previa { height: 96px; max-width: 100%; object-fit: contain; align-self: center; }
+  .campo input[type=file] { padding: 11px 12px; font-size: 13px; line-height: 24px; } .campo input[type=file]::file-selector-button { font: inherit; color: var(--acento); background: none; border: 0; padding: 0; margin-right: 8px; }
+  .vista-frontal img.pez { pointer-events: none; }
   .opcion { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sup); cursor: pointer; }
   .opcion:has(input:checked) { border-color: var(--acento); }
   .opcion input { width: 20px; height: 20px; accent-color: var(--acento); margin: 0; }
@@ -308,6 +315,7 @@
   <symbol id="i-candado" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
   <symbol id="i-completa" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></symbol>
   <symbol id="i-reducir" viewBox="0 0 24 24"><path d="M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"/></symbol>
+  <symbol id="i-foto" viewBox="0 0 24 24"><path d="M12 16V5M7.5 9.5 12 5l4.5 4.5M5 19h14"/></symbol>
   <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
 </svg>
 <main>
@@ -572,7 +580,10 @@
         <form id="form-pl" class="tarjeta pila" hidden>
           <label class="campo">Nombre<input id="pl-nombre" required maxlength="40" placeholder="Ej. Rotala 'Vietnam'"></label>
           <label class="campo">Se parece a<select id="pl-como" required></select></label>
-          <span class="sec">De esa planta toma el dibujo, el tamaño y lo que necesita de luz y CO₂.</span>
+          <span class="sec">De esa planta toma el tamaño y lo que necesita de luz y CO₂. Sin foto, también su dibujo.</span>
+          <label class="campo">Foto en PNG (opcional)<input id="pl-foto" type="file" accept="image/png,.png"></label>
+          <img id="pl-previa" class="previa" alt="Así se verá la planta" hidden>
+          <span class="sec">De frente, completa y con fondo transparente o blanco.</span>
           <div class="fila">
             <button id="pl-cancelar" class="btn" type="button">Cancelar</button>
             <button class="btn prim" type="submit">Agregar</button>
@@ -582,14 +593,20 @@
       <div id="p2-habitantes" class="pila" style="gap: 8px">
         <div style="display: flex; justify-content: space-between"><h2>Habitantes</h2><span class="sec num" id="n-habitantes"></span></div>
         <label class="campo"><span class="solo-lector">Buscar habitante</span><input id="buscar-habitante" type="search" placeholder="Buscar habitante"></label>
+        <span class="sec">Toca el recuadro para subir su foto en PNG (de lado, mirando a la derecha) y verlo en el dibujo.</span>
+        <input id="foto-fila" type="file" accept="image/png,.png" hidden>
         <div id="lista-habitantes" class="tarjeta lista num" style="padding: 4px 16px"></div>
         <button id="hab-nuevo" class="btn" type="button" aria-expanded="false" aria-controls="form-hab">Agregar uno que no está</button>
         <form id="form-hab" class="tarjeta pila" hidden>
           <label class="campo">Nombre<input id="hab-nombre" required maxlength="40" placeholder="Ej. Corydora panda"></label>
+          <label class="campo">Tipo<select id="hab-tipo"><option value="pez">Pez</option><option value="pez-fondo">Pez de fondo</option><option value="camaron">Camarón</option><option value="caracol">Caracol</option><option value="otro">Otro</option></select></label>
           <div class="fila">
-            <label class="campo">Tipo<select id="hab-tipo"><option value="pez">Pez</option><option value="camaron">Camarón</option><option value="caracol">Caracol</option><option value="otro">Otro</option></select></label>
+            <label class="campo">Tamaño adulto (cm)<input id="hab-cm" type="number" min="1" max="60" value="4" required inputmode="numeric"></label>
             <label class="campo">Grupo mínimo<input id="hab-grupo" type="number" min="1" max="50" value="1" required inputmode="numeric"></label>
           </div>
+          <label class="campo">Foto en PNG (opcional)<input id="hab-foto" type="file" accept="image/png,.png"></label>
+          <img id="hab-previa" class="previa" alt="Así se verá el habitante" hidden>
+          <span class="sec">De lado, mirando a la derecha y con fondo transparente o blanco.</span>
           <label class="interruptor"><span>Come o arranca plantas</span><input id="hab-come" type="checkbox"></label>
           <div class="fila">
             <button id="hab-cancelar" class="btn" type="button">Cancelar</button>

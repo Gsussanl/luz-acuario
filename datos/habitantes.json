@@ -1,6 +1,6 @@
 {
   "_leyenda": {
-    "tipo": "pez, camaron, caracol",
+    "tipo": "pez, pez-fondo (anda sobre el sustrato), camaron, caracol",
     "grupo": "mínimo recomendado de ejemplares",
     "temp": "rango °C",
     "sensible": "lista de cosas que afectan a la especie: cobre (abonos con cobre), co2_alto, cambios_bruscos",
@@ -17,7 +17,7 @@
     {"id": "guppy", "agua": "dura", "nombre": "Guppy", "tipo": "pez", "cm": 5, "grupo": 3, "temp": [22, 28], "plantas": true, "sensible": []},
     {"id": "betta", "nombre": "Betta", "tipo": "pez", "cm": 6, "grupo": 1, "temp": [24, 28], "plantas": true, "sensible": []},
     {"id": "otocinclus", "nombre": "Otocinclus", "tipo": "pez", "cm": 4, "grupo": 6, "temp": [22, 26], "plantas": true, "sensible": ["cambios_bruscos"]},
-    {"id": "corydora", "nombre": "Corydora", "tipo": "pez", "cm": 5, "grupo": 6, "temp": [22, 26], "plantas": true, "sensible": []},
+    {"id": "corydora", "nombre": "Corydora", "tipo": "pez-fondo", "cm": 5, "grupo": 6, "temp": [22, 26], "plantas": true, "sensible": []},
     {"id": "escalar", "nombre": "Pez ángel (escalar)", "tipo": "pez", "cm": 15, "grupo": 1, "temp": [24, 30], "plantas": true, "sensible": []},
     {"id": "siames", "nombre": "Siamés come algas", "tipo": "pez", "cm": 15, "grupo": 1, "temp": [24, 26], "plantas": true, "sensible": []},
     {"id": "goldfish", "agua": "dura", "nombre": "Goldfish", "tipo": "pez", "cm": 20, "grupo": 2, "temp": [18, 24], "plantas": false, "sensible": []},

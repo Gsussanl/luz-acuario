@@ -569,7 +569,7 @@ function musgoEnPieza(o, p, ctx, filtro, color) {
     const sube = hm * 0.4, sw = m.dw / wm, sh = m.dh / hm, ox = (-m.dw / 2 - (lx - wm / 2)) / wm, oy = (ly + hm - m.dh - sube) / hm;
     const pos = (o, s) => Math.abs(1 - s) < 1e-3 ? 0 : o / (1 - s) * 100;   // mask-position en % (alinea o con su caja)
     const w = wm / largo * 100, h = hm / alto * 100;
-    return imagen(`img/plantas/${p.img || p.id}.png`, k ? '' : p.nombre, color,
+    return imagen(p.src || `img/plantas/${p.img || p.id}.png`, k ? '' : p.nombre, color,
       conFiltro(`left:${v.x - w / 2}%;width:${w}%;bottom:${100 - v.y}%;height:${h}%;z-index:${m.zRoca + 2 + Math.max(0, o.sobre.z || 0) + (o.orden || 0) * 30}` +
       `;--mi:url(${ruta});--ms:${(sw * 100).toFixed(2)}% ${(sh * 100).toFixed(2)}%;--mp:${pos(ox, sw).toFixed(2)}% ${pos(oy, sh).toFixed(2)}%` +
       giro(m.r.rot, m.r.espejo), filtro), o.id, undefined,
@@ -621,7 +621,7 @@ export function dibujarObjeto(o, ctx) {
       const colgar = cuelga * alturaSustrato(ctx.sustrato, xa, 1) * (1 - TIERRA_AL_FRENTE) / alto * 100;
       // Cada copia un poco más arriba o abajo (hasta ~2 %; menos en las del vidrio): los bordes de las filas no forman franjas.
       const yc = Math.min(100, yArena(ctx.sustrato, xa, b, alto) + dy * (cuelga ? 1 : 4) + colgar), fc = f * (1 - 0.07 * Math.min(i, 2));
-      return imagen(`img/plantas/${p.img || p.id}.png`, i || n ? '' : p.nombre, color,
+      return imagen(p.src || `img/plantas/${p.img || p.id}.png`, i || n ? '' : p.nombre, color,
         conFiltro(`left:${xc - w / 2}%;width:${w}%;bottom:${100 - yc}%;height:${w * prop * largo / alto * fc}%;z-index:${capa(b, 2) + orden};--m:var(--ola${(ola + i) % OLAS.length})` +
         giro(o.rot, (espejo !== (i % 2 === 1)) !== (voltear < 0)), filtroColor(o.color, profundidad(b), ctx.profundidad !== false)), o.id, (ola + i) % OLAS.length);
     })).join('');
@@ -630,7 +630,7 @@ export function dibujarObjeto(o, ctx) {
   if (esMusgo(p) && ap.unido) return musgoEnPieza(o, p, ctx, filtro, color);
   return (plana || ap.unido ? '' : sombra(ap.x, anchoSec * (o.escala || 1) * 1.1, ap.y, z, o.id)) +
     copiasVariadas(p, ap.unido ? 'medio' : planoDe(o.b), o.id, ap.x, anchoSec * (o.escala || 1), o.copias).map(({ dx, w, f, espejo, rot = 0 }, n) =>
-      imagen(`img/plantas/${p.img || p.id}.png`, n ? '' : p.nombre, color,
+      imagen(p.src || `img/plantas/${p.img || p.id}.png`, n ? '' : p.nombre, color,
         conFiltro(`left:${ap.x + dx * voltear - w / 2}%;width:${w}%;bottom:${abajo}%;height:${h * f}%;z-index:${z}` +
         giro((o.rot || 0) + rot, espejo !== (voltear < 0)), filtro), o.id)).join('');
 }
@@ -759,8 +759,33 @@ export function capasLuz(brillo, id) {
 
 /** Vista frontal: lámpara, aire bajo el vidrio y el acuario con imágenes por capas, iluminado con los colores de la lámpara. */
 const CANDADO = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+/**
+ * Habitantes con foto: los peces nadan en grupo y los de fondo, camarones y caracoles van sobre la arena. Siempre en el mismo
+ * lugar (semilla = especie). Tamaño real según el largo del acuario. No se eligen ni estorban al tocar el dibujo.
+ * fauna: [{ id, src, p (alto/ancho), cm, tipo, n }]; las fotos miran a la derecha.
+ */
+export const MAX_POR_ESPECIE = 15;
+export function dibujarFauna(fauna, { largo, alto, sustrato }) {
+  let grupo = 0;
+  return fauna.map(({ id, src, p = 0.45, cm = 4, tipo, n }) => {
+    const r = azar(`fauna-${id}`); for (let i = 0; i < 5; i++) r(); // los primeros valores de semillas parecidas se parecen
+    const nada = tipo === 'pez', g = nada ? grupo++ : 0, cx = 22 + (0.75 + g * 0.618) % 1 * 56, cy = 24 + (0.5 + g * 0.414) % 1 * 28, // cada especie en su zona, sin encimarse
+      espejo = r() < 0.5, cuantos = Math.min(n, MAX_POR_ESPECIE);
+    const ancho = cm / largo * 100, abre = Math.min(38, ancho * (1 + Math.sqrt(cuantos)) * 0.9);
+    return Array.from({ length: cuantos }, (_, i) => {
+      const d = nada ? 0.5 + r() * 0.45 : 0.8 + r() * 0.17;                    // qué tan al frente (los peces, delante de troncos y tallos)
+      const w = ancho * (0.9 + r() * 0.2) * (0.8 + d * 0.2), h = w * p * largo / alto, b = bDe(d);
+      const gira = r() < (nada ? 0.12 : 0.5), a = i * 2.4 + r(), radio = Math.sqrt((i + 0.3) / cuantos);   // espiral: cardumen parejo, sin encimarse
+      const x = limitar(nada ? cx + Math.cos(a) * radio * abre : 6 + (i + 0.2 + r() * 0.6) / cuantos * 88, w / 2 + 1, 99 - w / 2);
+      const base = nada ? limitar(cy + Math.sin(a) * radio * abre * 0.55 + h / 2, 8 + h, 70) : yArena(sustrato, x, b, alto) + h * 0.06;
+      return `<img class="pez" src="${src}" alt="" draggable="false" style="left:${(x - w / 2).toFixed(2)}%;width:${w.toFixed(2)}%;bottom:${(100 - base).toFixed(2)}%;height:${h.toFixed(2)}%;z-index:${capa(b, nada ? 4 : 250)}` + // los de abajo, encima de la alfombra: si no, queda tapado algo de 2–6 cm
+        `${giro(nada ? Math.round((r() - 0.5) * 12) : 0, espejo !== gira)}">`;
+    }).join('');
+  }).join('');
+}
+
 /** Vista frontal. candados: en el diseñador, lo bloqueado lleva un candado chico en su base (no sale en la imagen guardada). */
-export function vistaFrontal({ acuario, diseno, catalogo, colores, seleccion, candados = false }) {
+export function vistaFrontal({ acuario, diseno, catalogo, colores, seleccion, candados = false, fauna = [] }) {
   const { largo = 100, alto = 45 } = acuario || {};
   const objetos = objetosDe(diseno, catalogo, alto, largo);
   const sustrato = diseno?.sustrato;
@@ -786,7 +811,7 @@ export function vistaFrontal({ acuario, diseno, catalogo, colores, seleccion, ca
     <div class="agua"></div>
     <div class="sustrato" style="${arena}" data-tipo="${tipo}" data-alto="${alto}" data-borde="${borde.map(p => p.join(' ')).join(',')}"></div>
     <style>.vista-frontal{${OLAS.map((u, k) => `--ola${k}:url("${u}")`).join(';')}}</style>
-    ${capas}
+    ${capas}${dibujarFauna(fauna, ctx)}
     ${resaltar(seleccion)}
     ${capasLuz(brillo, idLuz)}
     <div class="barra-luz" style="opacity:${(brillo * 0.9).toFixed(2)}"></div>

@@ -18,6 +18,8 @@ const DIA = 86400000;
 const hoyISO = () => new Date().toLocaleDateString('en-CA'); // AAAA-MM-DD en hora local
 const escapar = s => String(s).replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
 
+import { leerPNG } from './foto.js';
+
 export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alConectar, mostrarPestana, obtenerColores }) {
   const [P, H] = await Promise.all([
     fetch('../datos/plantas.json').then(r => r.json()),
@@ -30,10 +32,18 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
   const especies = d => [...(d.habitantesPropios || []), ...habitantes];
 
   /** Plantas que agregó la persona ({ id, nombre, como }): entran al catálogo con los datos y el dibujo de la planta a la que se parecen. */
+  const direcciones = new Map(); // foto guardada (texto) -> dirección corta: la misma imagen se repite muchas veces en el dibujo
+  const direccion = url => {
+    if (!direcciones.has(url)) direcciones.set(url, URL.createObjectURL(new Blob([Uint8Array.from(atob(url.split(',')[1]), c => c.charCodeAt(0))], { type: url.slice(5, url.indexOf(';')) })));
+    return direcciones.get(url);
+  };
+  /** Foto de un habitante: la que subió la persona o la de la app (app/img/fauna/<id>.png, si existe). */
+  const faunaApp = new Map();
+  const fotoDe = (d, id) => d.fotos?.[id] ? { src: direccion(d.fotos[id].url), p: d.fotos[id].p } : faunaApp.get(id);
   function ponerPropias(d) {
     const propias = (d.plantasPropias || []).map(x => {
       const base = plantas.find(p => p.id === x.como);
-      return base && { ...base, id: x.id, nombre: x.nombre, cientifico: '', nota: '', img: base.id, propia: true };
+      return base && { ...base, id: x.id, nombre: x.nombre, cientifico: '', nota: '', img: base.id, propia: true, ...(d.fotos?.[x.id] && { src: direccion(d.fotos[x.id].url), proporcion: d.fotos[x.id].p }) };
     }).filter(Boolean);
     plantas.splice(0, plantas.length, ...propias, ...plantas.filter(p => !p.propia));
   }
@@ -44,8 +54,10 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     catch { return { acuario: null, plantas: [], habitantes: {}, bitacora: [] }; }
   }
   function guardar() {
-    try { localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch { /* modo privado */ }
+    let ok = true;
+    try { localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch { ok = false; avisar('No pude guardar: el navegador se quedó sin espacio. Si subiste muchas fotos, quita alguna; si cierras la app se pierde este cambio.', true); }
     if (!$('disenador').hidden) anotarCambio(); // deshacer: copia del diseño antes de cada cambio que se guarda
+    return ok;
   }
   const hist = historial(30);
 
@@ -123,7 +135,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     $('n-plantas').textContent = `${borrador.plantas.length} elegida${borrador.plantas.length === 1 ? '' : 's'}`;
     pintarHabitantes();
   }
-  const TIPO_HAB = { pez: 'Pez', camaron: 'Camarón', caracol: 'Caracol', otro: 'Otro' };
+  const TIPO_HAB = { pez: 'Pez', 'pez-fondo': 'Pez de fondo', camaron: 'Camarón', caracol: 'Caracol', otro: 'Otro' };
   const normal = s => s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   let habitantesTodos = false;
   function pintarHabitantes() {
@@ -137,7 +149,9 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     $('n-habitantes').textContent = `${total} en total`;
     $('lista-habitantes').innerHTML = (cortar ? lista.filter((h, i) => i < 6 || cuantos(h) || propios.has(h.id)) : lista).map(h => {
       const n = cuantos(h), nota = propios.has(h.id) && !n ? 'se quita de la lista al terminar' : h.grupo > 1 ? `grupo de ${h.grupo}+` : 'puede ir solo';
-      return `<div><div style="flex:1"><div>${escapar(h.nombre)}</div><div class="sec">${TIPO_HAB[h.tipo]} · ${nota}</div></div>
+      const foto = fotoDe(borrador, h.id);
+      return `<div><button type="button" class="foto" data-foto="${h.id}" aria-label="${foto ? 'Cambiar' : 'Subir'} foto PNG de ${escapar(h.nombre)}">${foto ? `<img src="${foto.src}" alt="">` : '<svg class="ico" aria-hidden="true"><use href="#i-foto"/></svg><span>PNG</span>'}</button>
+        <div style="flex:1;min-width:0"><div>${escapar(h.nombre)}</div><div class="sec">${TIPO_HAB[h.tipo]} · ${nota}</div></div>
         <button type="button" class="paso" data-h="${h.id}" data-d="-1" aria-label="Quitar un ${escapar(h.nombre)}" ${n ? '' : 'disabled'}>−</button>
         <span style="width: 26px; text-align: center; font-weight: 600">${n}</span>
         <button type="button" class="paso" data-h="${h.id}" data-d="1" aria-label="Agregar un ${escapar(h.nombre)}">+</button></div>`;
@@ -149,9 +163,28 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
   function abrirForm(k, si) { // k: 'hab' (habitante) o 'pl' (planta)
     const boton = $(k === 'hab' ? 'hab-nuevo' : 'pl-nueva');
     $(`form-${k}`).hidden = !si; boton.hidden = si; boton.setAttribute('aria-expanded', si);
-    $(`form-${k}`).reset();
+    $(`form-${k}`).reset(); ponerFotoForm(k, null);
     if (si) { $(`${k}-nombre`).value = $(k === 'hab' ? 'buscar-habitante' : 'buscar-planta').value.trim(); $(`${k}-nombre`).focus(); }
   }
+  // Foto PNG: en los dos formularios y en cada fila de habitantes.
+  const fotoForm = { pl: null, hab: null };
+  function ponerFotoForm(k, foto) { fotoForm[k] = foto; $(`${k}-previa`).hidden = !foto; if (foto) $(`${k}-previa`).src = foto.url; else $(`${k}-previa`).removeAttribute('src'); }
+  for (const [k, max] of [['pl', 640], ['hab', 400]]) $(`${k}-foto`).onchange = async e => {
+    const archivo = e.target.files[0], enviar = $(`form-${k}`).querySelector('[type=submit]');
+    ponerFotoForm(k, null); if (!archivo) return;
+    enviar.disabled = true; avisar('');
+    try { ponerFotoForm(k, await leerPNG(archivo, max)); } catch (err) { e.target.value = ''; avisar(err.message, true); }
+    enviar.disabled = false;
+  };
+  let fotoPara = null;
+  $('foto-fila').onchange = async e => {
+    const archivo = e.target.files[0], id = fotoPara; e.target.value = ''; if (!archivo) return;
+    try {
+      const foto = await leerPNG(archivo, 400);
+      (borrador.fotos ??= {})[id] = foto; borrador.habitantes[id] ||= 1; pintarHabitantes();
+      avisar('Foto lista. Toca "' + $('ir-paso3').textContent + '" para verla en el dibujo.');
+    } catch (err) { avisar(err.message, true); }
+  };
   $('hab-nuevo').onclick = () => abrirForm('hab', true);
   $('hab-cancelar').onclick = () => abrirForm('hab', false);
   $('pl-nueva').onclick = () => abrirForm('pl', true);
@@ -166,6 +199,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     const repetida = !!p;
     if (!p) {
       p = { id: `mia-${Date.now().toString(36)}`, nombre, como: $('pl-como').value };
+      if (fotoForm.pl) (borrador.fotos ??= {})[p.id] = fotoForm.pl;
       borrador.plantasPropias = [p, ...(borrador.plantasPropias || [])];
       ponerPropias(borrador);
     }
@@ -182,9 +216,10 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     let h = especies(borrador).find(x => normal(x.nombre) === normal(nombre));
     const repetido = !!h;
     if (!h) {
-      h = { id: `mio-${Date.now().toString(36)}`, nombre, tipo, grupo, plantas: !$('hab-come').checked, sensible: tipo === 'camaron' || tipo === 'caracol' ? ['cobre'] : [] };
+      h = { id: `mio-${Date.now().toString(36)}`, nombre, tipo, grupo, cm: Math.round(+$('hab-cm').value), plantas: !$('hab-come').checked, sensible: tipo === 'camaron' || tipo === 'caracol' ? ['cobre'] : [] };
       borrador.habitantesPropios = [h, ...(borrador.habitantesPropios || [])];
     }
+    if (fotoForm.hab) (borrador.fotos ??= {})[h.id] = fotoForm.hab;
     borrador.habitantes[h.id] ||= 1;
     $('buscar-habitante').value = ''; abrirForm('hab', false); pintarHabitantes();
     avisar(repetido ? `${h.nombre} ya estaba en la lista.` : `${h.nombre} agregado. Ajusta cuántos tienes con + y −.`);
@@ -200,6 +235,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     pintarSeleccion();
   });
   $('lista-habitantes').addEventListener('click', e => {
+    const f = e.target.closest('[data-foto]'); if (f) { fotoPara = f.dataset.foto; return $('foto-fila').click(); }
     if (e.target.closest('[data-todos-hab]')) { habitantesTodos = true; return pintarHabitantes(); }
     const b = e.target.closest('[data-h]'); if (!b) return;
     const n = Math.max(0, (borrador.habitantes[b.dataset.h] || 0) + +b.dataset.d);
@@ -213,10 +249,6 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     ponerPropias(datos); avisar(''); $('registro').hidden = true; $('nav').hidden = false; mostrarPestana('t-acuario');
   };
   $('ir-paso3').onclick = () => {
-    for (const k of ['pl', 'hab']) if (!$(`form-${k}`).hidden && $(`${k}-nombre`).value.trim()) { // lo que se quedó escrito sin tocar "Agregar" no se pierde
-      if (!$(`form-${k}`).reportValidity()) return;
-      $(`form-${k}`).requestSubmit();
-    }
     if (solo) $('terminar').click(); else irAPaso(3);
   };
   $('volver-paso2').onclick = () => irAPaso(2);
@@ -227,13 +259,15 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     // Las plantas propias que ya no se usan ni en la lista ni en el diseño se quitan.
     borrador.plantasPropias = (borrador.plantasPropias || []).filter(p => borrador.plantas.includes(p.id) || borrador.diseno?.objetos?.some(o => o.planta === p.id));
     const nuevas = borrador.plantas.filter(id => !datos.plantas.includes(id)).map(id => plantas.find(p => p.id === id)?.nombre).filter(Boolean);
+    const conFoto = new Set([...Object.keys(borrador.habitantes), ...borrador.plantasPropias.map(p => p.id)]);
+    borrador.fotos = Object.fromEntries(Object.entries(borrador.fotos || {}).filter(([id]) => conFoto.has(id)));
     datos = borrador; ponerPropias(datos);
     // Diseño inicial automático para que la vista no salga vacía; el usuario lo ajusta en el diseñador.
     if (nuevo || !diseno().objetos.length) diseno().objetos = automatico();
-    guardar();
+    const guardado = guardar();
     $('registro').hidden = true; $('nav').hidden = false;
     pintarAcuario(); mostrarPestana('t-acuario');
-    avisar(!solo ? `Listo: ${datos.acuario.nombre} registrado. Toca el dibujo para acomodar tus plantas.`
+    if (guardado) avisar(!solo ? `Listo: ${datos.acuario.nombre} registrado. Toca el dibujo para acomodar tus plantas.`
       : nuevas.length ? `Guardado. Para poner ${nuevas.length > 2 ? 'las plantas nuevas' : nuevas.join(' y ')} en el dibujo, tócalo y búscala${nuevas.length > 1 ? 's' : ''} en "Agregar".` : 'Guardado.');
   };
   $('editar-acuario').onclick = () => abrirRegistro(1);
@@ -249,8 +283,10 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
   }
   /** Vista frontal del diseño en el contenedor, con los colores que tiene la lámpara. */
   function dibujar(idContenedor, colores, seleccion) {
-    $(idContenedor).innerHTML = vistaFrontal({ acuario: datos.acuario, diseno: diseno(), catalogo: plantas, colores, seleccion, candados: idContenedor === 'di-vista' });
+    $(idContenedor).innerHTML = vistaFrontal({ acuario: datos.acuario, diseno: diseno(), catalogo: plantas, colores, seleccion, candados: idContenedor === 'di-vista',
+      fauna: datos.acuario ? seccionFauna() : [] });
   }
+  const seccionFauna = () => seleccion().selH.map(({ especie: h, cantidad: n }) => ({ id: h.id, cm: h.cm, tipo: h.tipo, n, ...fotoDe(datos, h.id) })).filter(x => x.src);
   function automatico() {
     // El estilo Nature se ve mejor (grupos, alfombra sin huecos); si con muchas especies deja alguna fuera, se reparte por zonas.
     const { selP } = seleccion(), nature = selP.length ? plantilla('nature', selP, datos.acuario, plantas) : [];
@@ -1438,6 +1474,11 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
       ponerSilueta(ruta, siluetaDesdeAlfa(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height));
       cambio = true;
     })));
+    // Fotos de habitantes que trae la app: aparecen solas al guardarlas como app/img/fauna/<id>.png.
+    await Promise.all(habitantes.map(h => new Promise(ok => {
+      const i = new Image(), src = `img/fauna/${h.id}.png`;
+      i.onload = () => { faunaApp.set(h.id, { src, p: i.naturalHeight / i.naturalWidth }); cambio = true; ok(); }; i.onerror = ok; i.src = src;
+    })));
     if (cambio) { pintarAcuario(); if (!$('bienvenida').hidden) pintarBienvenida(); if (!$('disenador').hidden) pintarDisenador(); }
   }
   return { registrado: () => !!datos.acuario, abrirRegistro, mostrarBienvenida, dibujar, anotar: texto => { datos.bitacora.unshift({ id: Date.now(), tipo: 'nota', fecha: Date.now(), detalle: texto }); guardar(); pintarBitacora(); } };
@@ -1456,7 +1497,7 @@ async function imagenDeVista(vista) {
   let g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#16262C'); g.addColorStop(1, '#0D1A1F');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   const arena = vista.querySelector('.sustrato'), za = +getComputedStyle(arena).zIndex;
-  const piezas = [...vista.querySelectorAll('img[data-o], .sombra')].map((el, i) => ({ el, i, z: +getComputedStyle(el).zIndex || 0 }));
+  const piezas = [...vista.querySelectorAll('img[data-o], img.pez, .sombra')].map((el, i) => ({ el, i, z: +getComputedStyle(el).zIndex || 0 }));
   piezas.push({ arena: true, z: za, i: -1 });
   piezas.sort((a, b) => a.z - b.z || a.i - b.i);
   await Promise.all(piezas.filter(p => p.el?.tagName === 'IMG').map(p => p.el.decode().catch(() => {})));
