@@ -199,6 +199,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
   const nombreDe = o => o.planta ? plantas.find(p => p.id === o.planta)?.nombre : PAISAJE.find(x => x.id === o.paisaje)?.nombre;
 
   function abrirDisenador() {
+    avisar('');
     $('disenador').hidden = false; $('nav').hidden = true;
     document.querySelectorAll('main > section[id^="tab-"]').forEach(s => { s.hidden = true; });
     elegir(null); varios = false; editandoMalla = false; puntos = new Set(); poniendo = null; $('di-vista').classList.remove('tercios');
@@ -886,7 +887,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     document.documentElement.classList.toggle('inmersivo', si);
     $('di-completa').hidden = !puede || si;
     $('di-b-completa').hidden = !puede;
-    $('di-b-completa').textContent = fs ? '⤡' : '⤢';
+    $('di-b-completa').querySelector('use').setAttribute('href', fs ? '#i-reducir' : '#i-completa');
     $('di-b-completa').setAttribute('aria-label', fs ? 'Salir de pantalla completa' : 'Pantalla completa');
     if (!si) { panelInm = ''; cerrarMapa(); }
     for (const id of ['di-barra', 'di-panel', 'di-mapa']) colocar($(id), si);
@@ -1185,7 +1186,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
   $('di-listo').onclick = () => {
     $('disenador').hidden = true; $('nav').hidden = false; elegir(null);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    pintarAcuario(); mostrarPestana('t-acuario');
+    avisar(''); pintarAcuario(); mostrarPestana('t-acuario');
   };
   $('di-copiar').onclick = async () => {
     const c = listaCompras(diseno().objetos, plantas), a = datos.acuario;
@@ -1213,22 +1214,30 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
   function mostrarBienvenida() {
     $('bienvenida').hidden = false; $('nav').hidden = true;
     document.querySelectorAll('main > section[id^="tab-"]').forEach(s => { s.hidden = true; });
+    pintarBienvenida();
+  }
+  /** El acuario de la bienvenida lo hace el mismo diseñador: un estilo con plantas del catálogo. */
+  function pintarBienvenida() {
+    const acuario = { largo: 90, ancho: 45, alto: 45 }, sustrato = { perfil: 'plano', atras: 6, frente: 3 };
+    sustrato.malla = mallaDesde(sustrato, acuario.alto);
+    const suyas = ['rotala-blood-red', 'rotala-green', 'alternanthera', 'helecho-narrow', 'musgo-java', 'anubia-oscura', 'hc-cuba'].map(id => plantas.find(p => p.id === id)).filter(Boolean);
+    $('bv-dibujo').innerHTML = vistaFrontal({ acuario, diseno: { version: 3, objetos: plantilla('natural', suyas, acuario, plantas), sustrato }, catalogo: plantas, colores: [80, 70, 60, 30] });
   }
   $('empezar').onclick = () => abrirRegistro(1);
   function pintarAcuario() {
     const a = datos.acuario; if (!a) return;
     $('titulo').textContent = a.nombre;
-    $('ac-nombre').textContent = a.nombre;
-    $('ac-medidas').textContent = `${a.largo} × ${a.ancho} × ${a.alto} cm · ${litros(a)} L · ${TIPOS[a.tipo]} · ${SUSTRATOS[tipoSustrato(a)].nombre}`;
+    $('ac-medidas').textContent = `${a.largo} × ${a.ancho} × ${a.alto} cm · ${litros(a)} L`;
+    $('ac-tipo').textContent = `${TIPOS[a.tipo]} · ${SUSTRATOS[tipoSustrato(a)].nombre}`;
     const dias = Math.floor((new Date(hoyISO()) - new Date(a.fecha)) / DIA);
     $('ac-montaje').textContent = dias <= 0 ? 'Montado hoy · semana 1 de arranque'
       : `Montado hace ${dias} días · semana ${Math.floor(dias / 7) + 1}`;
 
     const { selP, selH } = seleccion();
     dibujar('ac-dibujo', obtenerColores());
-    $('ac-plantas').innerHTML = selP.map(p => `<span class="chip planta" aria-pressed="true" style="display:inline-flex;align-items:center">${escapar(p.nombre)}</span>`).join('')
+    $('ac-plantas').innerHTML = selP.map(p => `<span>${escapar(p.nombre)}</span>`).join('')
       || '<span class="sec">Sin plantas registradas.</span>';
-    $('ac-habitantes').textContent = selH.map(x => `${x.cantidad} ${x.especie.nombre}`).join(' · ') || 'Ninguno registrado.';
+    $('ac-habitantes').innerHTML = selH.map(x => `<span>${x.cantidad} ${escapar(x.especie.nombre)}</span>`).join('') || '<span class="sec">Ninguno registrado.</span>';
 
     const r = selP.length ? recomendar(selP, selH.map(x => x.especie), { co2: a.tipo === 'co2', nuevo: false, sustrato: tipoSustrato(a), dias }) : null;
     const objetivo = r ? r.luz.horas : 7;
@@ -1239,11 +1248,11 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
 
     const abierto = $('ac-detalles')?.open ?? false;
     $('ac-recomendacion').innerHTML = `
-      <details id="ac-detalles" class="tarjeta" ${abierto ? 'open' : ''}>
-      <summary style="cursor: pointer; list-style-position: outside"><b>Recomendaciones</b>
-        <span class="sec num"> · Luz ${r ? r.luz.nivel.toLowerCase() : 'para ver'}, ${horasHoy.toLocaleString('es')} h${r?.co2 ? ` · CO₂ ${r.co2.objetivo}` : ''}${avisos.length ? ` · ${avisos.length} aviso${avisos.length > 1 ? 's' : ''}` : ''}</span></summary>
+      <details id="ac-detalles" class="tarjeta plegable" ${abierto ? 'open' : ''}>
+      <summary><span><h2>Recomendaciones</h2>
+        <span class="sec num">Luz ${r ? r.luz.nivel.toLowerCase() : 'para ver'}, ${horasHoy.toLocaleString('es')} h${r?.co2 ? ` · CO₂ ${r.co2.objetivo}` : ''}${avisos.length ? ` · ${avisos.length} aviso${avisos.length > 1 ? 's' : ''}` : ''}</span></span></summary>
       <div class="pila" style="gap: 12px; margin-top: 12px">
-      <div class="pila" style="gap: 10px">
+      <div class="pila" style="gap: 12px">
         <h2>Luz recomendada</h2>
         <div class="datos num">
           <div><span>Nivel</span><b>${r ? r.luz.nivel : 'Para ver'}</b></div>
@@ -1252,8 +1261,8 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
         </div>
         <span class="sec">${horasHoy < objetivo ? `Arranque: subirá 30 min por semana hasta ${objetivo} h (en ${semanasFaltan} semanas).` : `Horas de luz completa al día: ${objetivo} h.`}${r ? '' : ' Sin plantas, la luz es para ver.'}</span>
         <div class="fila">
-          <button type="button" class="btn" id="usar-mezcla">Usar esta mezcla</button>
-          <button type="button" class="btn prim" id="usar-horas">Usar ${horasHoy.toLocaleString('es')} h en mi horario</button>
+          <button type="button" class="btn" id="usar-mezcla">Usar mezcla</button>
+          <button type="button" class="btn" id="usar-horas">Usar horas</button>
         </div>
       </div>
       ${r?.co2 ? `<div class="pila" style="gap: 6px; border-top: 1px solid var(--linea); padding-top: 12px"><h2>CO₂ · ${r.co2.objetivo}</h2>
@@ -1288,7 +1297,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
       const dias = ultimo ? Math.floor((Date.now() - ultimo.fecha) / DIA) : null;
       const estado = dias === null ? '<span class="sec">sin registro</span>'
         : dias >= t.cada ? `<b style="color: var(--sol)">toca hoy</b> <span class="sec">(hace ${dias} días)</span>`
-        : `<span class="sec">hace ${dias} días · cada ${t.cada}</span>`;
+        : `<span class="sec">${dias ? `hace ${dias} día${dias > 1 ? "s" : ""}` : "hoy"} · cada ${t.cada} días</span>`;
       return `<div style="display:flex;justify-content:space-between;padding:4px 0"><span>${t.nombre}</span><span>${estado}</span></div>`;
     }).join('');
     $('bi-historial').innerHTML = datos.bitacora.slice(0, 50).map(x => {
@@ -1326,7 +1335,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
       ponerSilueta(ruta, siluetaDesdeAlfa(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height));
       cambio = true;
     })));
-    if (cambio) { pintarAcuario(); if (!$('disenador').hidden) pintarDisenador(); }
+    if (cambio) { pintarAcuario(); if (!$('bienvenida').hidden) pintarBienvenida(); if (!$('disenador').hidden) pintarDisenador(); }
   }
   return { registrado: () => !!datos.acuario, abrirRegistro, mostrarBienvenida, dibujar, anotar: texto => { datos.bitacora.unshift({ id: Date.now(), tipo: 'nota', fecha: Date.now(), detalle: texto }); guardar(); pintarBitacora(); } };
 }

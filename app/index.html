@@ -7,100 +7,109 @@
 <title>Luz del acuario</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icono-192.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <style>
-  :root { --bg:#0E1114; --sup:#171B1F; --sup2:#1F242A; --linea:#2B3138; --texto:#EEF1F3; --sec:#A3ADB6; --acento:#63D4B6; --acento-t:#7FDCC3; --sol:#F4B860; --error:#FF9A8C;
+  :root { --bg:#0E1114; --sup:#171B1F; --sup2:#1F242A; --linea:#2B3138; --texto:#EEF1F3; --sec:#A3ADB6; --acento:#63D4B6; --sel:#16302A; --sol:#F4B860; --error:#FF9A8C;
           --rojo:#FF7A6B; --verde:#4CD38A; --azul:#6B95FF; --uv:#B79CFF; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--texto); font: 16px/1.4 Inter, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+  b, h1, h2 { font-weight: 600; }
+  .ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .num { font-variant-numeric: tabular-nums; }
-  main { max-width: 480px; margin: 0 auto; padding: 16px 16px 104px; display: flex; flex-direction: column; gap: 14px; }
+  main { max-width: 480px; margin: 0 auto; padding: 16px 16px 104px; display: flex; flex-direction: column; gap: 16px; }
   header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
-  h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  h2 { margin: 0; text-wrap: balance; font-size: 15px; font-weight: 600; }
   .sec { color: var(--sec); font-size: 13px; }
-  .tarjeta { background: var(--sup); border: 1px solid var(--linea); border-radius: 16px; padding: 14px; }
-  .pila { display: flex; flex-direction: column; gap: 14px; }
+  .tarjeta { background: var(--sup); border: 1px solid var(--linea); border-radius: 16px; padding: 16px; }
+  .pila { display: flex; flex-direction: column; gap: 16px; }
   button { font: inherit; color: inherit; cursor: pointer; }
   button:disabled { opacity: .4; cursor: default; }
-  .btn { height: 48px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sup); padding: 0 14px; font-size: 15px; font-weight: 500; }
+  .btn { height: 48px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sup); padding: 0 16px; font-size: 15px; font-weight: 500; }
   .btn.prim { background: var(--texto); color: var(--bg); border: none; font-weight: 600; }
   .btn, .chip, .mezcla, .paso { transition: transform .08s, background .15s; }
   .btn:active, .chip:active, .mezcla:active, .paso:active { transform: scale(.96); }
-  .btn:active { background: var(--sup2); } .btn.prim:active { background: #C9D0D6; }
+  .btn:active { background: var(--sup2); } .btn.prim:active { background: var(--sec); }
+  .btn[aria-pressed="true"] { border-color: var(--acento); color: var(--acento); }
+  :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
   .btn[aria-busy="true"] { opacity: .75; }
   .fila { display: flex; gap: 8px; }
   .fila > * { flex: 1; min-width: 0; }
-  #chip { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--linea); background: var(--sup); font-size: 14px; white-space: nowrap; }
+  #chip { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--linea); background: var(--sup); font-size: 15px; white-space: nowrap; }
   #chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--sec); }
   #chip.ok i { background: var(--acento); }
   #chip.esperando i { background: var(--sol); }
-  #aviso { margin: 0; padding: 12px 14px; border-radius: 12px; font-size: 14px; background: var(--sup2); }
-  #aviso.error { background: #2A1A1A; border: 1px solid #5C2C2A; color: #F0D6D2; }
+  #aviso { margin: 0; padding: 12px 16px; border-radius: 12px; font-size: 15px; background: var(--sup2); }
+  #aviso.error { background: color-mix(in srgb, var(--error) 10%, var(--sup)); border: 1px solid color-mix(in srgb, var(--error) 30%, var(--sup)); }
   #aviso:empty { display: none; }
   #vista { margin-bottom: 4px; }
-  details > summary { padding: 2px 0; }
   details.plegable > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
   details.plegable > summary::-webkit-details-marker { display: none; }
   details.plegable > summary::after { content: '›'; color: var(--sec); font-size: 20px; transition: rotate .2s; }
   details.plegable[open] > summary::after { rotate: 90deg; }
-  details.plegable > summary h2 { margin: 0; }
-  .canal { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--linea); }
+  details.tarjeta > summary { justify-content: space-between; }
+  .ayuda { margin: 0; padding: 8px 0 0 16px; } .ayuda li { margin-bottom: 4px; }
+  .pasos { margin: 0; padding: 0; list-style: none; display: grid; gap: 16px; counter-reset: p; }
+  .pasos li { display: grid; grid-template-columns: 24px 1fr; counter-increment: p; }
+  .pasos li::before { content: counter(p); color: var(--sec); font-variant-numeric: tabular-nums; }
+  .pasos li > * { grid-column: 2; } .pasos li > b { grid-row: 1; }
+  .nombres { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 15px; }
+  .canal { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--linea); }
   .canal:last-child { border-bottom: none; }
-  .canal label { grid-area: 1 / 1; display: flex; justify-content: space-between; font-size: 14px; font-weight: 500; }
+  .canal label { grid-area: 1 / 1; display: flex; justify-content: space-between; font-size: 15px; font-weight: 500; }
   .canal .paso[data-d="-1"] { grid-column: 2; }
   .canal .paso[data-d="1"] { grid-column: 3; }
   .canal label span:first-child::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); margin-right: 8px; }
   .canal input { grid-area: 2 / 1; width: 100%; accent-color: var(--c); height: 28px; margin: 0; }
-  .paso { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--linea); background: var(--sup2); font-size: 18px; grid-row: 1 / span 2; }
-  .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .paso { width: 40px; height: 40px; border-radius: 8px; border: 1px solid var(--linea); background: var(--sup2); font-size: 20px; grid-row: 1 / span 2; }
+  .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
   .chips.envolver { flex-wrap: wrap; overflow: visible; }
-  .chip { height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--linea); background: transparent; color: #C9D0D6; font-size: 13px; white-space: nowrap; }
-  .chip[aria-pressed="true"] { background: var(--texto); color: var(--bg); border-color: var(--texto); font-weight: 600; }
-  .chip.planta[aria-pressed="true"] { background: #16302A; color: var(--texto); border-color: var(--acento); }
+  .chip { height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--linea); background: transparent; color: var(--texto); font-size: 13px; white-space: nowrap; }
+  .chip[aria-pressed="true"] { background: var(--sel); border-color: var(--acento); font-weight: 500; }
   .mezclas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .mezcla { text-align: left; background: var(--sup); border: 1px solid var(--linea); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
-  .mezcla[aria-pressed="true"] { border: 1.5px solid var(--acento); background: #16302A; }
-  .mezcla b { font-size: 14px; }
+  .mezcla { text-align: left; background: var(--sup); border: 1px solid var(--linea); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .mezcla[aria-pressed="true"] { border-color: var(--acento); background: var(--sel); }
+  .mezcla b { font-size: 15px; }
   .barras { display: flex; gap: 2px; align-items: flex-end; height: 14px; }
   .barras span { flex: 1; border-radius: 2px; min-height: 2px; }
-  .rampas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
-  .rampas .chip { padding: 0; height: 40px; border-radius: 10px; }
+  .rampas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+  .rampas .chip { padding: 0; height: 40px; border-radius: 8px; }
   .hora { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--sec); min-width: 0; }
-  .hora input { width: 100%; min-width: 0; height: 52px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sup); color: var(--texto); font: inherit; font-size: 19px; font-weight: 700; padding: 0 12px; color-scheme: dark; }
-  .campo { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #C9D0D6; min-width: 0; }
+  .hora input { width: 100%; min-width: 0; height: 52px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sup); color: var(--texto); font: inherit; font-size: 16px; font-weight: 600; padding: 0 12px; color-scheme: dark; }
+  .campo { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--sec); min-width: 0; }
   .campo input, .campo select { height: 48px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sup); color: var(--texto); font: inherit; font-size: 16px; padding: 0 12px; width: 100%; color-scheme: dark; }
   .campo input[type=number] { text-align: center; font-weight: 600; }
-  .opcion { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sup); cursor: pointer; }
+  .opcion { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sup); cursor: pointer; }
   .opcion:has(input:checked) { border-color: var(--acento); }
   .opcion input { width: 20px; height: 20px; accent-color: var(--acento); margin: 0; }
-  .interruptor { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; }
+  .interruptor { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; }
   .interruptor input { width: 22px; height: 22px; accent-color: var(--acento); }
-  .lista > * { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--linea); }
+  .lista > * { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--linea); }
   .lista > *:last-child { border-bottom: none; }
   .datos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .datos div { background: var(--sup2); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
-  .datos span { font-size: 11px; color: var(--sec); }
-  .nota-aviso { background: #2A2416; border: 1px solid #5A4A22; border-radius: 14px; padding: 12px 14px; color: #F1E3C0; font-size: 13px; }
+  .datos div { background: var(--sup2); border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; }
+  .datos span { font-size: 12px; color: var(--sec); }
+  .nota-aviso { background: color-mix(in srgb, var(--sol) 10%, var(--sup)); border: 1px solid color-mix(in srgb, var(--sol) 30%, var(--sup)); border-radius: 12px; padding: 12px 16px; color: var(--texto); font-size: 13px; }
   .nota-aviso p { margin: 0 0 4px; } .nota-aviso p:last-child { margin: 0; }
   /* Consejos de composición: sugerencias suaves, no errores. */
-  .nota-consejo { background: #15222A; border: 1px solid #2A4452; border-radius: 14px; padding: 12px 14px; color: #CFE2EA; font-size: 13px; }
-  .nota-consejo b { color: #9FD0E3; font-size: 13px; }
-  .nota-aviso summary b { color: #F2D68A; font-size: 13px; }
+  .nota-consejo { background: var(--sup); border: 1px solid var(--linea); border-radius: 12px; padding: 12px 16px; color: var(--sec); font-size: 13px; }
+  .nota-consejo b { color: var(--texto); font-size: 13px; }
+  .nota-aviso summary b { color: var(--sol); font-size: 13px; }
+  #di-faltan:empty { display: none; }
   #di-compras h2 { font-size: 16px; }
   .paleta-todas details.plegable > summary { padding: 4px 0; }
-  .nota-consejo p { margin: 0 0 6px; } .nota-consejo p:last-child { margin: 0; }
+  .nota-consejo p { margin: 0 0 8px; } .nota-consejo p:last-child { margin: 0; }
   .nota-consejo .chip { margin-top: 2px; }
   /* Guía de tercios en el dibujo del diseñador (no sale en "Guardar imagen"). */
   #di-vista.tercios .vista-frontal::after { content: ''; position: absolute; inset: 0; z-index: 2995; pointer-events: none;
     background: linear-gradient(90deg, transparent calc(33.33% - 1px), rgba(255,255,255,.35) calc(33.33% - 1px) calc(33.33% + 1px), transparent calc(33.33% + 1px) calc(66.67% - 1px), rgba(255,255,255,.35) calc(66.67% - 1px) calc(66.67% + 1px), transparent calc(66.67% + 1px)); }
-  .progreso { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .progreso { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .progreso span { height: 4px; border-radius: 2px; background: var(--linea); }
   .progreso span.hecho { background: var(--texto); }
   .solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  nav { position: fixed; bottom: 0; left: 0; right: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--bg); border-top: 1px solid var(--linea); padding: 6px 8px calc(10px + env(safe-area-inset-bottom)); }
-  nav button { height: 52px; border: none; background: none; color: var(--sec); font-size: 13px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
-  nav button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  nav { position: fixed; bottom: 0; left: 0; right: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--bg); border-top: 1px solid var(--linea); padding: 8px 8px calc(12px + env(safe-area-inset-bottom)); }
+  nav button { height: 52px; border: none; background: none; color: var(--sec); font-size: 13px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+  nav button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   nav button[aria-selected="true"] { color: var(--texto); font-weight: 600; }
   /* Vista frontal del acuario: capas de imágenes PNG posicionadas en % */
   .vista-frontal { position: relative; width: 100%; overflow: hidden; border-radius: 14px; border: 1px solid var(--linea); isolation: isolate; }
@@ -110,10 +119,9 @@
   .tanque .vista-frontal .sustrato { top: 0; height: auto; } /* con pendiente: ocupa toda la vista y se recorta con clip-path */ /* capas = base×10: delante del fondo (800), detrás del medio (850) */
   .vista-frontal img, .vista-frontal .falta-img { position: absolute; object-fit: contain; object-position: bottom; }
   .vista-frontal .falta-img { box-sizing: border-box; border: 1px dashed color-mix(in srgb, var(--c) 70%, #fff); background: color-mix(in srgb, var(--c) 35%, transparent);
-    border-radius: 40% 40% 6px 6px; color: #EEF1F3; font-size: clamp(8px, 2.2vw, 11px); display: flex; align-items: flex-end; justify-content: center; text-align: center; padding: 3px; overflow: hidden; line-height: 1.1; }
+    border-radius: 40% 40% 6px 6px; color: #EEF1F3; font-size: clamp(8px, 2.2vw, 11px); display: flex; align-items: flex-end; justify-content: center; text-align: center; padding: 4px; overflow: hidden; line-height: 1.1; }
   /* Color de cada cosa (lo elegido y la profundidad): un filtro en la variable --f. */
   .vista-frontal [data-o] { filter: var(--f, none); }
-  #di-profundidad[aria-pressed="true"] { border-color: var(--sol); color: var(--sol); }
   /* Alfombras: la imagen llena su caja (alto según su proporción) y la máscara da el borde ondulado arriba y suave a los lados. */
   .vista-frontal img.alf { object-fit: fill; -webkit-mask-image: var(--m), linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
     mask-image: var(--m), linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
@@ -144,50 +152,48 @@
   .vista-frontal .barra-luz { position: absolute; left: 0; right: 0; top: 0; height: 2.5%; z-index: 3001; pointer-events: none; background: #FFF6E6; }
   .tanque .filtro-luz { position: absolute; width: 0; height: 0; }
   .vista-frontal .vacio { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--sec); font-size: 13px; z-index: 3002; pointer-events: none; }
-  #di-sel input[type=range], #di-color input[type=range], #di-pendiente, #di-frente-alto, #di-malla-alto { accent-color: var(--sol); }
+  #di-sel input[type=range], #di-color input[type=range], #di-pendiente, #di-frente-alto, #di-malla-alto { accent-color: var(--acento); }
   .vista-superior.editando { touch-action: none; }
-  .vista-superior { width: 100%; display: block; border-radius: 10px; background: #12181D; }
+  .vista-superior { width: 100%; display: block; border-radius: 8px; background: #12181D; }
   .vista-superior [data-o] { cursor: pointer; }
-  #di-varios[aria-pressed="true"] { border-color: var(--sol); color: var(--sol); }
   /* Candados: chicos y ocultos; se ven con "Bloqueados" abierto, con "Mostrar candados" o al pasar el mouse. Tocarlos desbloquea. */
   .vista-frontal .candado { position: absolute; width: 11px; height: 11px; margin-left: -5.5px; z-index: 3003; pointer-events: none; opacity: 0; transition: opacity .2s;
     background: rgba(14,17,20,.6); border-radius: 3px; display: flex; align-items: center; justify-content: center; }
-  .vista-frontal .candado svg { width: 8px; height: 8px; fill: none; stroke: #F2B544; stroke-width: 2; }
+  .vista-frontal .candado svg { width: 8px; height: 8px; fill: none; stroke: var(--sol); stroke-width: 2; }
   #disenador.ver-candados .vista-frontal .candado, #disenador:has(#di-bloqueados[open]) .vista-frontal .candado { opacity: .8; pointer-events: auto; cursor: pointer; }
   @media (hover: hover) { #di-vista:hover .candado { opacity: .5; pointer-events: auto; cursor: pointer; } }
-  #di-ver-candados[aria-pressed="true"], #di-candado[aria-pressed="true"] { border-color: var(--sol); color: var(--sol); }
   #di-candado { display: inline-flex; align-items: center; justify-content: center; } #di-candado[hidden] { display: none; }
   /* Modo desbloquear: lo libre se apaga y lo bloqueado brilla, para tocarlo. */
   #disenador.desbloqueando #di-vista .vista-frontal [data-o] { filter: var(--f,) brightness(.3) saturate(.35); }
-  #disenador.desbloqueando #di-vista .vista-frontal [data-o].bloq { filter: var(--f,) drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 4px #F2B544); cursor: pointer; }
+  #disenador.desbloqueando #di-vista .vista-frontal [data-o].bloq { filter: var(--f,) drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 4px var(--sol)); cursor: pointer; }
   #disenador.desbloqueando #di-vista .vista-frontal .sustrato { filter: brightness(.35); }
   /* Recién puesta o buscada: brilla un momento para no perderla. */
   .vista-frontal .brilla { animation: brilla .45s ease-in-out 4; }
   @keyframes brilla { 50% { opacity: .2; } }
   /* Agregar donde tocas */
-  .poner { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #2A2416; border: 1px solid var(--sol); border-radius: 12px; padding: 8px 12px; font-size: 14px; color: #F1E3C0; }
+  .poner { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--sel); border: 1px solid var(--acento); border-radius: 12px; padding: 8px 12px; font-size: 15px; color: var(--texto); }
   #disenador.poniendo #di-vista, #disenador.poniendo #di-arriba { cursor: crosshair; }
   .zoom-barra button:disabled { opacity: .4; }
-  .nombre-bloq { flex: 1; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 6px 0; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .nombre-bloq { flex: 1; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 8px 0; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
   /* Mantener el dedo sobre una planta no abre el menú de copiar/descargar imagen. */
   .vista-frontal img, .vista-superior { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-  .forma { display: inline-flex; align-items: center; gap: 6px; }
+  .forma { display: inline-flex; align-items: center; gap: 8px; }
   .forma img { height: 26px; width: 40px; object-fit: contain; }
   /* Diseñador: en celular vertical todo en una columna; en tablet y en celular acostado, dibujo a un lado y herramientas al otro. */
-  .di-cols { display: flex; flex-direction: column; gap: 14px; }
-  .di-izq, .di-der { gap: 14px; min-width: 0; }
+  .di-cols { display: flex; flex-direction: column; gap: 16px; }
+  .di-izq, .di-der { gap: 16px; min-width: 0; }
   .ajuste { display: flex; align-items: center; gap: 8px; }
-  .ajuste input { flex: 1; min-width: 0; accent-color: var(--sol); }
+  .ajuste input { flex: 1; min-width: 0; accent-color: var(--acento); }
   .ajuste .paso { flex: none; }
-  #di-unir[aria-pressed="true"] { border-color: var(--sol); color: var(--sol); }
-  .union { border-left: 2px solid var(--sol); padding-left: 10px; }
+  .union { border-left: 2px solid var(--linea); padding-left: 12px; }
   /* Zoom: la vista se hace más ancha (no transform) dentro de una caja que se desplaza; así tocar y arrastrar siguen igual. */
-  .zoom-caja { overflow: auto; scrollbar-width: thin; border-radius: 14px; }
+  .zoom-caja { overflow: auto; scrollbar-width: thin; border-radius: 12px; }
   #di-vista { width: calc(100% * var(--zoom, 1)); }
   .zoom-barra { display: flex; align-items: center; gap: 8px; margin-top: -6px; }
   .zoom-barra .btn { height: 40px; min-width: 44px; padding: 0 12px; }
   @media (pointer: coarse) { .zoom-barra .btn { height: 44px; } }
-  .zoom-barra .btn { flex: none; }
+  .zoom-barra .btn { flex: none; gap: 8px; justify-content: center; }
+  .zoom-barra .btn:not(.solo-inm) { display: inline-flex; align-items: center; }
   .zoom-barra .sec:last-child { margin-left: auto; font-size: 12px; text-align: right; flex: 1; min-width: 0; }
   @media (max-width: 420px) { .zoom-barra .sec:last-child { display: none; } .zoom-barra { gap: 5px; } .zoom-barra .btn { min-width: 40px; padding: 0 9px; } } /* no cabe junto a ↶ ↷ y el candado */
   /* Con el dedo: todo lo que se toca mide al menos 44 px. */
@@ -211,7 +217,7 @@
     .di-cols { display: block; }
     .di-izq { position: sticky; top: 0; z-index: 20; background: var(--bg); padding: 8px 0; margin-bottom: 8px; box-shadow: 0 10px 12px -10px rgba(0,0,0,.6); }
     #di-general { display: block; columns: 2 300px; column-gap: 20px; }
-    #di-general > * { break-inside: avoid; margin-bottom: 14px; }
+    #di-general > * { break-inside: avoid; margin-bottom: 16px; }
   }
   /* Tablet acostada y PC: el dibujo ~70 % del ancho y el panel ~30 % (300–380 px), sin bandas vacías; el dibujo crece hasta el alto disponible. */
   @media (min-width: 768px) and (orientation: landscape) and (min-height: 521px) {
@@ -231,7 +237,7 @@
     main:has(> #disenador:not([hidden])) { padding-bottom: 8px; }
     main:has(> #disenador:not([hidden])) > header { display: none; }
     #disenador { gap: 8px; }
-    #disenador h2 { font-size: 18px !important; }
+    #disenador h2 { font-size: 16px !important; }
     #disenador > div:first-child .btn { height: 40px; }
     .di-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 40%); gap: 12px; align-items: start; }
     .di-izq { position: sticky; top: 8px; }
@@ -257,13 +263,13 @@
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   html.inmersivo #di-vista { width: calc(min(100%, (100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px) / var(--prop, .5)) /* 20px: la lámpara */ * var(--zoom, 1)); margin: auto; flex: none; }
   html.inmersivo .zoom-barra { position: fixed; z-index: 70; margin: 0; left: calc(8px + env(safe-area-inset-left)); bottom: calc(8px + env(safe-area-inset-bottom));
-    gap: 4px; flex-wrap: wrap; max-width: calc(100vw - 16px); padding: 4px; border-radius: 14px; background: rgba(14,17,20,.72); backdrop-filter: blur(6px); box-shadow: 0 4px 16px rgba(0,0,0,.4); }
+    gap: 4px; flex-wrap: wrap; max-width: calc(100vw - 16px); padding: 4px; border-radius: 12px; background: rgba(14,17,20,.72); backdrop-filter: blur(6px); box-shadow: 0 4px 16px rgba(0,0,0,.4); }
   html.inmersivo .zoom-barra .btn { height: 38px; min-width: 38px; padding: 0 9px; font-size: 13px; background: rgba(30,35,40,.85); }
   html.inmersivo .zoom-barra #di-zoom-v { min-width: 28px; text-align: center; }
   html.inmersivo .zoom-barra .btn.prim { background: var(--texto); color: var(--bg); }
   html.inmersivo .di-der { display: none; position: fixed; z-index: 60; top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right));
-    width: min(300px, 42vw); max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: auto; box-sizing: border-box; padding: 6px 10px 10px;
-    background: rgba(14,17,20,.88); backdrop-filter: blur(8px); border: 1px solid var(--linea); border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+    width: min(300px, 42vw); max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: auto; box-sizing: border-box; padding: 8px 12px 12px;
+    background: rgba(14,17,20,.88); backdrop-filter: blur(8px); border: 1px solid var(--linea); border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
   html.inmersivo #disenador[data-panel]:not(.poniendo) .di-der { display: flex; }
   html.inmersivo #di-panel.izq { right: auto; left: calc(8px + env(safe-area-inset-left)); }
   html.inmersivo #di-panel:is(.arriba, .abajo) { left: 8px; right: 8px; width: auto; max-height: 45dvh; }
@@ -271,11 +277,12 @@
   html.inmersivo #disenador[data-panel="agregar"] #di-panel > :not(#di-general, .panel-barra),
   html.inmersivo #disenador[data-panel="agregar"] #di-general > :not(#di-agregar) { display: none; }
   html.inmersivo #di-poner { position: fixed; z-index: 85; top: calc(8px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); max-width: calc(100% - 340px); }
-  .panel-barra { justify-content: space-between; gap: 8px; position: sticky; top: -6px; z-index: 1; background: rgba(14,17,20,.95); margin: -6px -10px 0; padding: 4px 10px; }
-  .agarradera { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; color: var(--sec); font-size: 18px; letter-spacing: -3px; padding: 6px 8px 6px 2px; }
+  .panel-barra { justify-content: space-between; gap: 8px; position: sticky; top: -8px; z-index: 1; background: rgba(14,17,20,.95); margin: -8px -12px 0; padding: 4px 12px; }
+  .agarradera { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; color: var(--sec); padding: 6px 4px 6px 2px; }
   /* Vista de arriba flotante (tipo mapa): se mueve desde ⋮⋮ y se agranda desde la esquina. */
   .mapa { position: fixed; z-index: 65; right: calc(8px + env(safe-area-inset-right)); bottom: calc(60px + env(safe-area-inset-bottom)); width: min(340px, 45vw);
-    display: flex; flex-direction: column; gap: 4px; padding: 4px 8px 10px; box-sizing: border-box; background: rgba(14,17,20,.9); border: 1px solid var(--linea); border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+    display: flex; flex-direction: column; gap: 4px; padding: 4px 8px 12px; box-sizing: border-box; background: rgba(14,17,20,.9); border: 1px solid var(--linea); border-radius: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
+  #di-panel-cerrar, #di-mapa-cerrar { display: inline-flex; align-items: center; padding: 0 8px; }
   .mapa-barra { display: flex; align-items: center; gap: 6px; }
   .mapa-barra .sec { flex: 1; font-size: 13px; }
   .mapa .redim { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none;
@@ -284,6 +291,19 @@
 </style>
 </head>
 <body>
+<svg hidden>
+  <symbol id="i-agarre" viewBox="0 0 24 24"><path stroke-width="2.5" d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/></symbol>
+  <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-lapiz" viewBox="0 0 24 24"><path d="M4 20l1-4L16.5 4.5l3 3L8 19l-4 1ZM14 7l3 3"/></symbol>
+  <symbol id="i-arriba" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="9" cy="12" r="2"/><circle cx="15.5" cy="12" r="1.5"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-deshacer" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+  <symbol id="i-rehacer" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></symbol>
+  <symbol id="i-candado" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-completa" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></symbol>
+  <symbol id="i-reducir" viewBox="0 0 24 24"><path d="M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"/></symbol>
+  <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+</svg>
 <main>
   <header>
     <div>
@@ -295,25 +315,23 @@
   <p id="aviso" role="status" aria-live="polite"></p>
 
   <!-- BIENVENIDA -->
-  <section id="bienvenida" class="pila" hidden aria-label="Bienvenida" style="gap: 18px; padding-top: 8px">
-    <div class="vista-frontal" style="aspect-ratio: 100/45" aria-hidden="true"><div class="agua"></div><div class="sustrato"></div>
-      <div class="luz" style="background: #F3E6C8; opacity: .25"></div><div class="barra-luz" style="background: #F3E6C8; opacity: .9"></div></div>
-    <h2 style="font-size: 26px; line-height: 1.15; letter-spacing: -0.02em">Tu acuario, con la luz que necesita</h2>
-    <p class="sec" style="margin: 0; font-size: 15px">Controla tu lámpara Week Aqua, diseña tu acuario y lleva su bitácora, todo en un solo lugar.</p>
-    <ul class="lista" style="margin: 0; padding: 0; list-style: none">
-      <li><b style="color: var(--sol)">1</b><span><b>Registra tu acuario</b><br><span class="sec">Medidas, tipo, fecha de montaje, plantas y habitantes.</span></span></li>
-      <li><b style="color: var(--sol)">2</b><span><b>Diseña cómo se verá</b><br><span class="sec">Acomoda plantas, rocas y troncos por zonas y míralo de frente.</span></span></li>
-      <li><b style="color: var(--sol)">3</b><span><b>Enlaza tu lámpara</b><br><span class="sec">El horario vive en la lámpara: funciona aunque el celular esté apagado.</span></span></li>
-      <li><b style="color: var(--sol)">4</b><span><b>Recibe recomendaciones</b><br><span class="sec">Luz, CO₂ y abonado según tus plantas y habitantes.</span></span></li>
-    </ul>
+  <section id="bienvenida" class="pila" hidden aria-label="Bienvenida" style="gap: 16px; padding-top: 8px">
+    <div id="bv-dibujo" role="img" aria-label="Ejemplo de acuario plantado hecho en el diseñador"></div>
+    <h2 style="font-size: 24px; line-height: 1.2; letter-spacing: -0.02em">Diseña tu acuario y controla su luz</h2>
+    <ol class="pasos">
+      <li><b>Registra tu acuario</b><span class="sec">Medidas, fecha de montaje, plantas y habitantes.</span></li>
+      <li><b>Acomoda plantas, rocas y troncos</b><span class="sec">Lo ves de frente y con la luz de tu lámpara.</span></li>
+      <li><b>Enlaza tu lámpara</b><span class="sec">Sigue el horario aunque el celular esté apagado.</span></li>
+      <li><b>Ajusta con las recomendaciones</b><span class="sec">Luz, CO₂ y abonado según tus plantas.</span></li>
+    </ol>
     <button id="empezar" class="btn prim" type="button" style="height: 52px">Empezar</button>
     <span class="sec" style="text-align: center">Sin cuenta y sin internet: tus datos se quedan en tu teléfono.</span>
   </section>
 
   <!-- DISEÑADOR -->
   <section id="disenador" class="pila" hidden aria-label="Diseñar acuario">
-    <div class="di-titulo" style="display: flex; justify-content: space-between; align-items: center; gap: 10px">
-      <div><h2 style="font-size: 22px">Diseñar acuario</h2><div class="sec num" id="di-medidas"></div></div>
+    <div class="di-titulo" style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+      <div style="flex: 1"><h2 style="font-size: 20px">Diseño</h2><div class="sec num" id="di-medidas"></div></div>
       <button id="di-listo" class="btn prim" type="button" style="flex: 0 0 auto">Listo</button>
       <button id="di-completa" class="btn" type="button" style="flex: 0 0 auto" hidden>Pantalla completa</button>
     </div>
@@ -322,30 +340,37 @@
     <div id="di-poner" class="poner" role="status" hidden><span id="di-poner-t"></span><button id="di-poner-cancelar" class="chip" type="button">Cancelar</button></div>
     <div id="di-zoom-caja" class="zoom-caja"><div id="di-vista"></div></div>
     <div id="di-barra" class="zoom-barra">
-      <span class="agarradera solo-inm" title="Mover la barra">⋮⋮</span>
+      <span class="agarradera solo-inm" title="Mover la barra"><svg class="ico" aria-hidden="true"><use href="#i-agarre"/></svg></span>
       <button id="di-b-listo" class="btn prim solo-inm" type="button">Listo</button>
-      <button id="di-b-agregar" class="btn solo-inm" type="button" aria-pressed="false">＋ Agregar</button>
-      <button id="di-b-editar" class="btn solo-inm" type="button" aria-pressed="false">✎ Editar</button>
-      <button id="di-b-arriba" class="btn solo-inm" type="button" aria-pressed="false">⬚ Arriba</button>
-      <button id="di-b-mas" class="btn solo-inm" type="button" aria-pressed="false" title="Sustrato, estilos, bloqueados, lista de compras…">☰ Más</button>
+      <button id="di-b-agregar" class="btn solo-inm" type="button" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-mas"/></svg>Agregar</button>
+      <button id="di-b-editar" class="btn solo-inm" type="button" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-lapiz"/></svg>Editar</button>
+      <button id="di-b-arriba" class="btn solo-inm" type="button" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-arriba"/></svg>Arriba</button>
+      <button id="di-b-mas" class="btn solo-inm" type="button" aria-pressed="false" title="Sustrato, estilos, bloqueados, lista de compras…"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg>Más</button>
       <button id="di-zoom-menos" class="btn" type="button" aria-label="Alejar">−</button>
       <span id="di-zoom-v" class="sec num">1×</span>
       <button id="di-zoom-mas" class="btn" type="button" aria-label="Acercar">+</button>
       <button id="di-zoom-ajustar" class="btn" type="button">Ajustar</button>
-      <button id="di-deshacer" class="btn" type="button" aria-label="Deshacer" title="Deshacer" disabled>↶</button>
-      <button id="di-rehacer" class="btn" type="button" aria-label="Rehacer" title="Rehacer" disabled>↷</button>
-      <button id="di-candado" class="btn" type="button" aria-label="Desbloquear: toca el candado y luego lo que quieres soltar" title="Desbloquear" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
-      <button id="di-b-completa" class="btn solo-inm" type="button" aria-label="Pantalla completa" title="Pantalla completa">⤢</button>
+      <button id="di-deshacer" class="btn" type="button" aria-label="Deshacer" title="Deshacer" disabled><svg class="ico" aria-hidden="true"><use href="#i-deshacer"/></svg></button>
+      <button id="di-rehacer" class="btn" type="button" aria-label="Rehacer" title="Rehacer" disabled><svg class="ico" aria-hidden="true"><use href="#i-rehacer"/></svg></button>
+      <button id="di-candado" class="btn" type="button" aria-label="Desbloquear: toca el candado y luego lo que quieres soltar" title="Desbloquear" aria-pressed="false" hidden><svg class="ico" aria-hidden="true"><use href="#i-candado"/></svg></button>
+      <button id="di-b-completa" class="btn solo-inm" type="button" aria-label="Pantalla completa" title="Pantalla completa"><svg class="ico" aria-hidden="true"><use href="#i-completa"/></svg></button>
       <span class="sec">Dos dedos: acercar y mover</span>
     </div>
     <span id="di-faltan" class="sec"></span>
     </div>
     <div id="di-panel" class="di-der pila">
-    <div class="panel-barra solo-inm"><span class="agarradera" title="Mover">⋮⋮</span><button id="di-panel-cerrar" class="chip" type="button" aria-label="Cerrar">✕</button></div>
-    <p id="di-ayuda" class="sec" style="margin: 0">Toca una planta, roca o tronco para elegirlo; luego arrástralo. Si hay algo encima, toca otra vez para elegir lo de atrás. Hacia abajo = más al frente; todo queda apoyado en la arena. Para poner una planta sobre una roca o tronco: elígela, toca "Unir a roca o tronco" y luego toca el punto exacto (o suéltala encima).</p>
-    <div id="di-sel" class="tarjeta pila" style="gap: 10px; padding: 12px 14px" hidden>
+    <div class="panel-barra solo-inm"><span class="agarradera" title="Mover"><svg class="ico" aria-hidden="true"><use href="#i-agarre"/></svg></span><button id="di-panel-cerrar" class="chip" type="button" aria-label="Cerrar"><svg class="ico" aria-hidden="true"><use href="#i-cerrar"/></svg></button></div>
+    <details id="di-ayuda" class="plegable">
+      <summary><span class="sec">Toca algo para elegirlo y arrástralo</span></summary>
+      <ul class="ayuda sec">
+        <li>Si hay algo encima, toca otra vez para elegir lo de atrás.</li>
+        <li>Hacia abajo queda más al frente. Todo se apoya en la arena.</li>
+        <li>Para poner una planta sobre una roca o tronco, elígela, toca "Unir a roca o tronco" y luego el punto exacto.</li>
+      </ul>
+    </details>
+    <div id="di-sel" class="tarjeta pila" style="gap: 12px; padding: 12px 16px" hidden>
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
-        <b id="di-sel-nombre" style="color: var(--sol)"></b>
+        <b id="di-sel-nombre"></b>
         <button id="di-soltar" class="chip" type="button">Listo</button>
       </div>
       <button id="di-cambiar" class="btn" type="button" aria-expanded="false">Cambiar por…</button>
@@ -381,7 +406,7 @@
       <label id="di-enterrar-fila" class="pila" style="gap: 4px" hidden><span class="sec">Enterrar · <span id="di-enterrar-v" class="num">0 %</span></span>
         <input id="di-enterrar" type="range" min="0" max="60" step="5" value="0" aria-label="Enterrar en la arena"></label>
       <div class="fila">
-        <button id="di-voltear" class="btn" type="button" aria-label="Voltear">↔ Voltear</button>
+        <button id="di-voltear" class="btn" type="button">Voltear</button>
         <button id="di-duplicar" class="btn" type="button">Duplicar</button>
         <button id="di-borrar" class="btn" type="button">Borrar</button>
       </div>
@@ -409,9 +434,9 @@
     </div>
     <!-- Lo general: se oculta mientras hay algo elegido (el panel muestra solo su edición). -->
     <div id="di-general" class="pila">
-    <details id="di-bloqueados" class="plegable tarjeta" style="padding: 10px 14px" hidden>
+    <details id="di-bloqueados" class="plegable tarjeta" style="padding: 12px 16px" hidden>
       <summary><h2 id="di-bloqueados-t">Bloqueados</h2></summary>
-      <span class="sec" style="display: block; padding-top: 6px">Toca un nombre para ver cuál es en el dibujo.</span>
+      <span class="sec" style="display: block; padding-top: 8px">Toca un nombre para ver cuál es en el dibujo.</span>
       <div id="di-bloqueados-lista" class="lista"></div>
       <button id="di-ver-candados" class="btn" type="button" aria-pressed="false" style="width: 100%; margin-top: 8px">Mostrar candados: no</button>
       <button id="di-desbloquear-todos" class="btn" type="button" style="width: 100%; margin-top: 8px">Desbloquear todos</button>
@@ -448,8 +473,8 @@
     <div id="di-arriba-bloque" class="pila" style="gap: 8px">
       <h2>Vista desde arriba <span class="sec" style="font-weight: 400">· toca una mancha para elegirla</span></h2>
       <div id="di-arriba"></div>
-      <div id="di-malla" class="tarjeta pila" style="gap: 10px; padding: 12px 14px" hidden>
-        <div class="fila" style="align-items: center"><b style="color: var(--sol)">Forma del sustrato</b><button id="di-malla-listo" class="chip" type="button" style="flex: 0 0 auto">Listo</button></div>
+      <div id="di-malla" class="tarjeta pila" style="gap: 12px; padding: 12px 16px" hidden>
+        <div class="fila" style="align-items: center"><b>Forma del sustrato</b><button id="di-malla-listo" class="chip" type="button" style="flex: 0 0 auto">Listo</button></div>
         <span id="di-malla-info" class="sec">Toca o pasa el dedo por los puntos para elegir una zona. Más claro = más alto.</span>
         <div class="pila" style="gap: 4px"><span class="sec">Pincel</span><div id="di-pincel" class="chips envolver"></div></div>
         <div class="fila">
@@ -464,13 +489,13 @@
         </div>
       </div>
     </div>
-    <details id="di-avisos" class="nota-aviso plegable" role="note" hidden><summary><b id="di-avisos-t">Recomendaciones</b></summary><div id="di-avisos-lista" style="padding-top: 6px"></div></details>
-    <details id="di-consejos" class="nota-consejo plegable" role="note" hidden><summary><b id="di-consejos-t">Consejos de composición</b></summary><div id="di-consejos-lista" style="padding-top: 6px"></div></details>
+    <details id="di-avisos" class="nota-aviso plegable" role="note" hidden><summary><b id="di-avisos-t">Recomendaciones</b></summary><div id="di-avisos-lista" style="padding-top: 8px"></div></details>
+    <details id="di-consejos" class="nota-consejo plegable" role="note" hidden><summary><b id="di-consejos-t">Consejos de composición</b></summary><div id="di-consejos-lista" style="padding-top: 8px"></div></details>
     <details id="di-compras" class="plegable">
       <summary><h2 id="di-compras-t">Lista de compras</h2></summary>
       <div class="pila" style="gap: 8px; padding-top: 8px">
         <span class="sec">Cantidades aproximadas.</span>
-        <div class="tarjeta" style="padding: 4px 14px"><div id="di-leyenda" class="lista"></div><div id="di-sustrato-compra" class="lista" style="border-top: 1px solid var(--linea)"></div></div>
+        <div class="tarjeta" style="padding: 4px 16px"><div id="di-leyenda" class="lista"></div><div id="di-sustrato-compra" class="lista" style="border-top: 1px solid var(--linea)"></div></div>
         <button id="di-copiar" class="btn" type="button">Copiar lista</button>
       </div>
     </details>
@@ -480,7 +505,7 @@
     </div>
     <div id="di-nombre" class="nombre-hover" aria-hidden="true" hidden></div>
     <div id="di-mapa" class="mapa" role="dialog" aria-label="Vista de arriba" hidden>
-      <div class="mapa-barra"><span class="agarradera" title="Mover">⋮⋮</span><span class="sec">Vista de arriba</span><button id="di-mapa-cerrar" class="chip" type="button" aria-label="Cerrar la vista de arriba">✕</button></div>
+      <div class="mapa-barra"><span class="agarradera" title="Mover"><svg class="ico" aria-hidden="true"><use href="#i-agarre"/></svg></span><span class="sec">Vista de arriba</span><button id="di-mapa-cerrar" class="chip" type="button" aria-label="Cerrar la vista de arriba"><svg class="ico" aria-hidden="true"><use href="#i-cerrar"/></svg></button></div>
       <div id="di-mapa-cuerpo"></div>
       <span class="redim" title="Agrandar o achicar"></span>
     </div>
@@ -491,16 +516,16 @@
     <div class="progreso" aria-hidden="true"><span id="pr1"></span><span id="pr2"></span><span id="pr3"></span></div>
 
     <div id="paso1" class="pila">
-      <h2 style="font-size: 22px">Tu acuario</h2>
+      <h2 style="font-size: 20px">Tu acuario</h2>
       <label class="campo">Nombre<input id="a-nombre" maxlength="40" value="Mi acuario"></label>
       <div>
-        <div class="campo" style="margin-bottom: 6px">Medidas en cm</div>
+        <div class="campo" style="margin-bottom: 8px">Medidas en cm</div>
         <div class="fila num">
           <label class="campo">Largo<input id="a-largo" type="number" min="10" max="400" value="100" inputmode="numeric"></label>
           <label class="campo">Ancho<input id="a-ancho" type="number" min="10" max="200" value="35" inputmode="numeric"></label>
           <label class="campo">Alto<input id="a-alto" type="number" min="10" max="200" value="45" inputmode="numeric"></label>
         </div>
-        <div class="sec num" style="margin-top: 6px">Volumen aproximado: <b id="a-litros" style="color: var(--texto)"></b></div>
+        <div class="sec num" style="margin-top: 8px">Volumen aproximado: <b id="a-litros" style="color: var(--texto)"></b></div>
         <div class="chips num" id="comunes" style="margin-top: 8px">
           <button type="button" class="chip" data-m="60,30,36">60×30×36</button>
           <button type="button" class="chip" data-m="90,45,45">90×45×45</button>
@@ -508,19 +533,19 @@
         </div>
       </div>
       <fieldset style="border: none; margin: 0; padding: 0" class="pila">
-        <legend class="campo" style="padding: 0; margin-bottom: 6px">Tipo de acuario</legend>
+        <legend class="campo" style="padding: 0; margin-bottom: 8px">Tipo de acuario</legend>
         <label class="opcion"><input type="radio" name="tipo" value="co2" checked><span><b>Plantado con CO₂</b><br><span class="sec">Permite plantas exigentes como la Cuba</span></span></label>
         <label class="opcion"><input type="radio" name="tipo" value="sin-co2"><span><b>Plantado sin CO₂</b><br><span class="sec">Plantas fáciles, luz media o baja</span></span></label>
         <label class="opcion"><input type="radio" name="tipo" value="peces"><span><b>Solo peces o decoración</b><br><span class="sec">La luz es para ver, no para crecer</span></span></label>
       </fieldset>
       <fieldset style="border: none; margin: 0; padding: 0" class="pila">
-        <legend class="campo" style="padding: 0; margin-bottom: 6px">¿Qué sustrato tienes?</legend>
+        <legend class="campo" style="padding: 0; margin-bottom: 8px">¿Qué sustrato tienes?</legend>
         <label class="opcion"><input type="radio" name="sustrato" value="aquasoil" checked><span><b>Granulado nutritivo (aquasoil)</b><br><span class="sec">Bolitas oscuras con abono; lo mejor para plantas</span></span></label>
         <label class="opcion"><input type="radio" name="sustrato" value="silice"><span><b>Arena sílice</b><br><span class="sec">Arena clara y fina, sin nutrientes</span></span></label>
         <label class="opcion"><input type="radio" name="sustrato" value="gravilla"><span><b>Gravilla</b><br><span class="sec">Piedritas, sin nutrientes</span></span></label>
       </fieldset>
       <fieldset style="border: none; margin: 0; padding: 0" class="pila">
-        <legend class="campo" style="padding: 0; margin-bottom: 6px">¿Cuándo lo montaste?</legend>
+        <legend class="campo" style="padding: 0; margin-bottom: 8px">¿Cuándo lo montaste?</legend>
         <div class="fila">
           <button id="a-montando" type="button" class="chip" style="height: 48px; border-radius: 12px" aria-pressed="true">Lo estoy montando</button>
           <label class="campo"><span class="solo-lector">Fecha de montaje</span><input id="a-fecha" type="date"></label>
@@ -531,7 +556,7 @@
     </div>
 
     <div id="paso2" class="pila" hidden>
-      <h2 style="font-size: 22px">¿Qué tiene tu acuario?</h2>
+      <h2 style="font-size: 20px">¿Qué tiene tu acuario?</h2>
       <span class="sec">Con esto te recomendamos luz, CO₂ y abonado. Puedes cambiarlo después.</span>
       <div class="pila" style="gap: 8px">
         <div style="display: flex; justify-content: space-between"><h2>Plantas</h2><span class="sec num" id="n-plantas"></span></div>
@@ -540,7 +565,7 @@
       </div>
       <div class="pila" style="gap: 8px">
         <h2>Habitantes</h2>
-        <div id="lista-habitantes" class="tarjeta lista num" style="padding: 4px 14px"></div>
+        <div id="lista-habitantes" class="tarjeta lista num" style="padding: 4px 16px"></div>
       </div>
       <div class="fila">
         <button id="volver-paso1" class="btn" type="button">Atrás</button>
@@ -549,7 +574,7 @@
     </div>
 
     <div id="paso3" class="pila" hidden>
-      <h2 style="font-size: 22px">Enlaza tu lámpara</h2>
+      <h2 style="font-size: 20px">Enlaza tu lámpara</h2>
       <p class="sec" style="margin: 0">Cierra la app Week Aqua: la lámpara solo acepta una conexión a la vez. Enlazar no cambia nada en la lámpara.</p>
       <button id="enlazar" class="btn" type="button">Conectar lámpara</button>
       <div class="fila">
@@ -569,17 +594,17 @@
         <button id="ac-apagar" class="btn" type="button">Apagar suave</button>
       </div>
     </div>
-    <div class="tarjeta pila" style="gap: 10px">
+    <div class="tarjeta pila" style="gap: 12px">
       <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px">
-        <div><h2 id="ac-nombre" style="font-size: 20px"></h2><div class="sec num" id="ac-medidas"></div></div>
+        <div><h2 id="ac-medidas" class="num"></h2><div class="sec" id="ac-tipo"></div></div>
         <button id="editar-acuario" class="chip" type="button">Editar</button>
       </div>
       <div class="sec num" id="ac-montaje"></div>
     </div>
     <div id="ac-recomendacion" class="pila"></div>
     <div class="tarjeta pila" style="gap: 8px">
-      <h2>Plantas</h2><div id="ac-plantas" class="chips envolver"></div>
-      <h2 style="margin-top: 6px">Habitantes</h2><div id="ac-habitantes" class="sec num"></div>
+      <h2>Plantas</h2><div id="ac-plantas" class="nombres"></div>
+      <h2 style="margin-top: 8px">Habitantes</h2><div id="ac-habitantes" class="nombres num"></div>
     </div>
   </section>
 
@@ -591,7 +616,7 @@
         <button id="apagar" class="btn" type="button">Apagar suave</button>
       </div>
       <button id="volver" class="btn" type="button">Volver a mi horario</button>
-      <span class="sec">"Encender" ignora el horario hasta que toques "Volver a mi horario".</span>
+      <span id="volver-nota" class="sec">"Encender" ignora el horario hasta que toques "Volver a mi horario".</span>
     </div>
 
     <div class="tarjeta">
@@ -610,7 +635,7 @@
         <span>Ver en la lámpara mientras muevo<br><span class="sec">Cambia el color de la lámpara al momento</span></span>
         <input id="envivo" type="checkbox" checked>
       </label>
-      <div class="fila" style="margin-top: 10px">
+      <div class="fila" style="margin-top: 12px">
         <button id="guardar-mia" class="btn" type="button">Guardar como mía</button>
         <button id="actualizar-mia" class="btn" type="button" hidden>Guardar cambios</button>
         <button id="borrar-mia" class="btn" type="button" hidden style="flex: 0 0 auto">Borrar</button>
@@ -635,19 +660,19 @@
       <label class="hora">Encender<input id="h-encender" type="time" value="10:00"></label>
       <label class="hora">Apagar<input id="h-apagar" type="time" value="20:00"></label>
     </div>
-    <div class="pila" style="gap: 6px">
+    <div class="pila" style="gap: 8px">
       <h2>Amanecer y atardecer</h2>
       <div id="rampas" class="rampas num" role="group" aria-label="Duración del amanecer y atardecer"></div>
     </div>
     <div class="tarjeta num" id="resumen" style="font-size: 15px"></div>
-    <div class="tarjeta" style="display: flex; align-items: center; gap: 12px">
+    <div class="tarjeta" style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
       <div id="barras-dia" class="barras" style="width: 40px; height: 28px" aria-hidden="true"></div>
-      <div style="flex: 1"><div class="sec">Color del día</div><div id="color-dia" class="num" style="font-weight: 600"></div></div>
-      <button id="usar-ahora" class="chip" type="button">Usar los de Ahora</button>
+      <div style="flex: 1"><div class="sec">Color del día</div><div id="color-dia" class="num" style="font-size: 15px; font-weight: 600; white-space: nowrap"></div></div>
+      <button id="usar-ahora" class="chip" type="button">Usar la de Luz</button>
     </div>
     <button id="guardar" class="btn prim" type="button">Guardar en la lámpara</button>
     <div class="tarjeta pila" style="gap: 8px">
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
         <div><h2>Simular día</h2><span class="sec">Amanecer, día y atardecer en 2½ minutos, con tu color del día.</span></div>
         <button id="simular" class="btn" type="button" style="flex: 0 0 auto">Simular</button>
       </div>
@@ -668,7 +693,7 @@
     </div>
     <div class="pila" style="gap: 8px">
       <h2>Historial</h2>
-      <div id="bi-historial" class="tarjeta lista num" style="padding: 4px 14px"></div>
+      <div id="bi-historial" class="tarjeta lista num" style="padding: 4px 16px"></div>
     </div>
   </section>
   <p id="version" class="sec num" style="margin: 8px 0 0; text-align: center; font-size: 12px"></p>

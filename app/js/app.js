@@ -2,7 +2,7 @@ import { crearBluetooth } from './ble.js';
 import { iniciarAcuario } from './acuario.js';
 import { CANALES, MANUAL, cmdColor, cmdHorario, guardarHorario, ponerHora, dentroDeHorario, encenderSiempre, pasosApagado, PAUSA_APAGADO, horasCompletas } from './protocolo.js';
 
-export const VERSION = '0.9.39-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
+export const VERSION = '0.9.40-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
 const $ = id => document.getElementById(id);
 const COLORES_CSS = ['var(--rojo)', 'var(--verde)', 'var(--azul)', 'var(--uv)'];
 const RAMPAS = [0, 30, 60, 90, 120, 150];
@@ -58,6 +58,8 @@ async function conBoton(boton, ocupado, tarea) {
 
 // Lo que se ve en el dibujo del acuario: lo último que se mandó a la lámpara.
 let luzEnLampara = null;
+// Recién abierta no se sabe qué tiene la lámpara: se supone el horario, solo si se guardó uno; si no, la última mezcla.
+const luzVisible = () => luzEnLampara || (!estado.guardadoEn ? estado.colores : dentroDeHorario(estado.horario, horaActual()) ? estado.horario.colores : [0, 0, 0, 0]);
 function dibujarLampara(colores) { luzEnLampara = colores; acuario?.dibujar('ac-dibujo', colores); }
 
 // ---- Conexión ----
@@ -67,7 +69,7 @@ ble.alCambiar(e => {
   t.textContent = { conectada: 'Conectada', conectando: 'Conectando…', reconectando: `Reconectando (${e.intento}/3)…` }[e.tipo] || 'Conectar';
   // El paso "Enlaza tu lámpara" del registro muestra el mismo estado: si ya está conectada, se ve.
   const enl = $('enlazar');
-  enl.textContent = { conectada: '✓ Lámpara enlazada', conectando: 'Conectando…', reconectando: 'Reconectando…' }[e.tipo] || 'Conectar lámpara';
+  enl.textContent = { conectada: 'Lámpara enlazada', conectando: 'Conectando…', reconectando: 'Reconectando…' }[e.tipo] || 'Conectar lámpara';
   enl.classList.toggle('prim', e.tipo === 'conectada');
   if (e.tipo !== 'conectada') enManual = false;
   if (e.tipo === 'conectada') { avisar('Conectada. No se cambió nada en la lámpara.'); try { localStorage.setItem('lampara-enlazada', '1'); } catch { /* modo privado */ } }
@@ -94,9 +96,11 @@ $('chip').onclick = async () => {
 const PESTANAS = [['t-acuario', 'tab-acuario'], ['t-ahora', 'tab-ahora'], ['t-horario', 'tab-horario'], ['t-bitacora', 'tab-bitacora']];
 function mostrarPestana(tab) {
   PESTANAS.forEach(([t, p]) => { $(t).setAttribute('aria-selected', t === tab); $(p).hidden = t !== tab; });
+  // El diseño o la hora pudieron cambiar desde la última vez que se vio el dibujo.
+  if (tab === 't-acuario') acuario?.dibujar('ac-dibujo', luzVisible()); else if (tab === 't-ahora') acuario?.dibujar('vista', estado.colores);
   scrollTo(0, 0);
 }
-PESTANAS.forEach(([t]) => { $(t).onclick = () => mostrarPestana(t); });
+PESTANAS.forEach(([t]) => { $(t).onclick = () => { avisar(''); mostrarPestana(t); }; });
 
 // ---- Mezclas (listas + propias) ----
 let mezclasBase = [], categoria = 'plantas';
@@ -244,7 +248,7 @@ $('volver').onclick = e => conBoton(e.currentTarget, 'Volviendo…', async () =>
 // ---- Horario ----
 function pintarHorario() {
   const h = estado.horario;
-  $('volver').hidden = !estado.guardadoEn; // sin horario guardado no hay a dónde volver (mandaría el de fábrica y la apagaría)
+  $('volver').hidden = $('volver-nota').hidden = !estado.guardadoEn; // sin horario guardado no hay a dónde volver (mandaría el de fábrica y la apagaría)
   $('h-encender').value = h.encender; $('h-apagar').value = h.apagar;
   $('rampas').innerHTML = RAMPAS.map(m =>
     `<button type="button" class="chip" data-r="${m}" aria-pressed="${m === h.rampaMin}">${m === 0 ? 'Sin' : m < 60 ? `${m} m` : `${m / 60} h`}</button>`).join('');
@@ -351,7 +355,7 @@ function usarHoras(horas) {
 pintarAhora();
 pintarHorario();
 iniciarAcuario({ $, avisar, alUsarMezcla: usarMezcla, alUsarHoras: usarHoras, alConectar: () => ble.conectada() || $('chip').click(), mostrarPestana,
-  obtenerColores: () => luzEnLampara || (dentroDeHorario(estado.horario, horaActual()) ? estado.horario.colores : [0, 0, 0, 0]) })
+  obtenerColores: luzVisible })
   .then(m => {
     acuario = m;
     pintarAhora();
