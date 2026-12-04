@@ -93,6 +93,8 @@
   .vista-frontal img.pez { filter: var(--f, none); } #di-vista img.fantasma { opacity: .3; }
   .vista-frontal :is(img.pez, img.fantasma) { pointer-events: none; } /* se buscan por cercanía (pezBajoElDedo): son muy chicos para acertarles */
   #di-pez { flex-wrap: wrap; gap: 8px; } #di-pez .chip { flex: none; padding: 0 12px; } #di-pez-t { flex: 1; } #di-pez .acciones { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+  html:not(.inmersivo) #di-pez :is(#di-pez-atras, #di-pez-adelante) { flex: 1 1 40%; border-color: var(--acento); }
+  #di-panel > #di-pez { position: sticky; top: 0; z-index: 5; } /* a la vista aunque se desplace el panel */
   #di-pez-grupo[aria-pressed=true] { background: var(--acento); color: var(--bg); }
   #di-vista img.pez.elegido { filter: var(--f,) drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 4px var(--sol)); }
   .opcion { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sup); cursor: pointer; }
@@ -385,8 +387,8 @@
         <button id="di-pez-izq" class="chip" type="button" aria-label="Inclinar a la izquierda" title="Inclinar a la izquierda"><svg class="ico" aria-hidden="true"><use href="#i-giro"/></svg></button>
         <button id="di-pez-der" class="chip" type="button" aria-label="Inclinar a la derecha" title="Inclinar a la derecha"><svg class="ico" aria-hidden="true" style="transform: scaleX(-1)"><use href="#i-giro"/></svg></button>
         <button id="di-pez-quitar" class="chip" type="button">Quitar</button>
-        <button id="di-pez-atras" class="chip" type="button" title="Pasar detrás de la planta, roca o tronco">Atrás</button>
-        <button id="di-pez-adelante" class="chip" type="button" title="Pasar delante de la planta, roca o tronco">Adelante</button>
+        <button id="di-pez-atras" class="chip" type="button" title="Pasar detrás de la planta, roca o tronco que toca">Detrás</button>
+        <button id="di-pez-adelante" class="chip" type="button" title="Pasar delante de la planta, roca o tronco que toca">Delante</button>
       </div>
     </div>
     <span id="di-faltan" class="sec"></span>
@@ -398,7 +400,8 @@
       <ul class="ayuda sec">
         <li>Si hay algo encima, toca otra vez para elegir lo de atrás.</li>
         <li>Hacia abajo queda más al frente. Todo se apoya en la arena.</li>
-        <li>Los habitantes también se mueven: toca uno y arrástralo, solo o con todo su grupo. Con los botones cambias hacia dónde van y los pasas detrás o delante de las plantas.</li>
+        <li>Los habitantes también se mueven: toca uno y arrástralo, solo o con todo su grupo. Con los botones cambias hacia dónde van.</li>
+        <li>Para que un pez nade detrás de una planta, arrástralo encima de ella y toca "Detrás".</li>
         <li>Para poner una planta sobre una roca o tronco, elígela, toca "Unir a roca o tronco" y luego el punto exacto.</li>
       </ul>
     </details>

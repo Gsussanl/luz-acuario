@@ -869,10 +869,20 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
       const f = el.cloneNode(); f.className = 'fantasma'; f.style.zIndex = 1500; el.after(f); el.classList.add('elegido');
     }
     $('di-pez').hidden = !pez; if (!pez) return;
+    ubicarTiraPez();
     const { especie, cantidad } = seleccion().selH.find(x => x.especie.id === especieDe(pez));
-    $('di-pez-t').textContent = `${especie.nombre}: arrástra${pezGrupo ? 'los' : 'lo'}`;
+    const lo = pezGrupo ? 'los' : 'lo';
+    $('di-pez-t').textContent = `${especie.nombre}: arrástra${lo} sobre una planta y pása${lo} detrás o delante`;
     $('di-pez-grupo').hidden = cantidad < 2; $('di-pez-grupo').setAttribute('aria-pressed', pezGrupo);
   }
+  /** En PC y tableta acostada va arriba del panel, como los controles de las plantas: bajo el dibujo quedaba fuera de la pantalla. */
+  const conPanel = matchMedia('(min-width: 768px) and (orientation: landscape) and (min-height: 521px)');
+  function ubicarTiraPez() {
+    const t = $('di-pez'), enPanel = conPanel.matches && !inmersivo();
+    if (enPanel === (t.parentElement === $('di-panel'))) return;
+    if (enPanel) $('di-panel').prepend(t); else $('di-faltan').before(t);
+  }
+  conPanel.addEventListener('change', ubicarTiraPez);
   /** Fija dónde está cada habitante: al agregar o quitar uno, los demás no se mueven. */
   function fijarPeces() {
     const lugares = diseno().fauna ??= {};
@@ -915,7 +925,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
       return imgs.filter(i => (hacia < 0 ? i.z <= z : i.z > z) && i.r.left < r.right && i.r.right > r.left && i.r.top < r.bottom && i.r.bottom > r.top && puntos.some(([x, y]) => opaco(i.el, x, y)));
     });
     const extremo = hacia < 0 ? Math.max : Math.min, limite = hacia < 0 ? Math.min : Math.max, nueva = pasarCapa(extremo(...peces.map(p => p.z)), encima, hacia);
-    if (nueva === null) return avisar(hacia < 0 ? 'Ahí no tiene nada más detrás. Arrástralo a donde haya plantas.' : 'Ya está delante de todo.');
+    if (nueva === null) return avisar(hacia < 0 ? 'Ahí ya no hay nada por cruzar. Arrástralo encima de la planta y toca "Detrás".' : 'Ahí ya está delante de todo.');
     avisar('');
     const lugares = fijarPeces(); for (const { k, z } of peces) lugares[k].z = limite(z, nueva);
     guardar(); pintarDisenador();
@@ -1180,7 +1190,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     $('di-b-completa').setAttribute('aria-label', fs ? 'Salir de pantalla completa' : 'Pantalla completa');
     if (!si) { panelInm = ''; cerrarMapa(); }
     for (const id of ['di-barra', 'di-panel', 'di-mapa']) colocar($(id), si);
-    pintarPanelInm();
+    ubicarTiraPez(); pintarPanelInm();
   }
   function pintarPanelInm() {
     if (panelInm) $('disenador').dataset.panel = panelInm; else delete $('disenador').dataset.panel;
