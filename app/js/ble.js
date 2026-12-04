@@ -2,6 +2,9 @@
 // Esta es la versión Web Bluetooth (Chrome Android / TWA). Una versión nativa (Capacitor) implementaría lo mismo.
 
 const ESCRITURA = ['0000fff2', '0000ffe3', '0000ffe1']; // en el orden que prefiere la app oficial
+const CODIGO = 0x4657; // "Manufacturer data" de las lámparas que entienden estos comandos (tipo 5746, ver PROTOCOLO.md)
+const VERIFICADAS = 'lamparas-verificadas'; // ids que ya pasaron la revisión del modelo
+const verificadas = () => { try { return JSON.parse(localStorage.getItem(VERIFICADAS)) || []; } catch { return []; } };
 const espera = ms => new Promise(r => setTimeout(r, ms));
 const bytes = h => new Uint8Array(h.match(/../g).map(b => parseInt(b, 16)));
 
@@ -48,12 +51,21 @@ export function crearBluetooth() {
     alCambiar(f) { oyentes.add(f); return () => oyentes.delete(f); },
     conectada: () => !!car,
 
-    /** Abre el selector de Chrome para elegir la lámpara. Debe llamarse desde un toque del usuario. */
-    async enlazar() {
-      preparar(await navigator.bluetooth.requestDevice({
-        filters: [{ namePrefix: 'B3.0' }],
+    /** ¿El navegador sabe filtrar por el código de la lámpara? Chrome y Edge sí; Bluefy (iPhone) no es seguro. */
+    compruebaModelo: () => !!navigator.userAgentData?.brands?.some(b => b.brand === 'Chromium' && +b.version >= 92),
+
+    /**
+     * Abre el selector del navegador; solo muestra lámparas con el código conocido. Debe llamarse desde un toque del usuario.
+     * porNombre: para cuando la persona ya vio el código en otra app; entonces el nombre tiene que ser el de una L900 Pro.
+     */
+    async enlazar({ porNombre = false } = {}) {
+      const d = await navigator.bluetooth.requestDevice({
+        filters: [{ namePrefix: 'B3.0', ...(!porNombre && { manufacturerData: [{ companyIdentifier: CODIGO }] }) }],
         optionalServices: [0xfff0, 0xffe0],
-      }));
+      });
+      if (porNombre && !/^B3\.0-L900\s?pro/i.test(d.name || '')) throw Object.assign(new Error('Tu modelo todavía no es compatible. No se le mandó nada a la lámpara.'), { name: 'ModeloDesconocido' });
+      try { localStorage.setItem(VERIFICADAS, JSON.stringify([...new Set([...verificadas(), d.id])])); } catch { /* modo privado */ }
+      preparar(d);
       await abrir();
     },
 
@@ -61,7 +73,7 @@ export function crearBluetooth() {
     async recordada() {
       if (!navigator.bluetooth?.getDevices) return null;
       const lista = await navigator.bluetooth.getDevices();
-      return lista.find(d => d.name?.startsWith('B3.0')) || null;
+      return lista.find(d => verificadas().includes(d.id)) || null;
     },
 
     /** Reconecta a una lámpara recordada. Tras recargar, Chrome a veces no la "ve" hasta oír su anuncio: se espera hasta 8 s. */

@@ -42,7 +42,11 @@
   #chip.esperando i { background: var(--sol); }
   #aviso { margin: 0; padding: 12px 16px; border-radius: 12px; font-size: 15px; background: var(--sup2); }
   #aviso.error { background: color-mix(in srgb, var(--error) 10%, var(--sup)); border: 1px solid color-mix(in srgb, var(--error) 30%, var(--sup)); }
-  #aviso:empty { display: none; }
+  #aviso:empty { display: none; } #aviso .chip { display: block; margin-top: 8px; border: 1px solid var(--sec); }
+  .enlace { border: 0; background: none; padding: 8px; color: var(--sec); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+  #ayuda-lampara { width: min(480px, calc(100% - 32px)); max-height: calc(100dvh - 32px); padding: 16px; border: 1px solid var(--linea); border-radius: 16px; background: var(--sup); color: var(--texto); overflow: auto; }
+  #ayuda-lampara::backdrop { background: rgba(0,0,0,.6); } #ayuda-lampara :is(ol, ul, p) { margin: 0; } #ayuda-lampara :is(ol, ul) { padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
+  #al-texto { padding: 12px; border-radius: 12px; background: var(--sup2); font-size: 13px; white-space: pre-line; user-select: text; }
   #vista { margin-bottom: 4px; }
   details.plegable > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
   details.plegable > summary::-webkit-details-marker { display: none; }
@@ -368,6 +372,7 @@
     </ol>
     <button id="empezar" class="btn prim" type="button" style="height: 52px; margin-top: 8px">Empezar</button>
     <span class="sec" style="text-align: center">Sin cuenta y sin internet: tus datos se quedan en tu teléfono.</span>
+    <button class="enlace" type="button" data-abrir-copia>Ya tengo una copia guardada</button>
   </section>
 
   <!-- DISEÑADOR -->
@@ -678,8 +683,9 @@
 
     <div id="paso3" class="pila" hidden>
       <h2 style="font-size: 20px">Enlaza tu lámpara</h2>
-      <p class="sec" style="margin: 0">Cierra la app Week Aqua: la lámpara solo acepta una conexión a la vez. Enlazar no cambia nada en la lámpara y puedes hacerlo después.</p>
+      <p class="sec" style="margin: 0">Por ahora solo funciona con la L900 Pro. Cierra la app oficial: la lámpara acepta una conexión a la vez. Enlazar no cambia nada en la lámpara y puedes hacerlo después.</p>
       <button id="enlazar" class="btn prim" type="button">Conectar lámpara</button>
+      <button class="enlace" type="button" data-ayuda-lampara>Mi lámpara no aparece</button>
       <div class="fila">
         <button id="volver-paso2" class="btn" type="button">Atrás</button>
         <button id="terminar" class="btn" type="button">Terminar</button>
@@ -714,6 +720,13 @@
       <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px"><h2>Habitantes</h2><button id="ac-mas-habitantes" class="chip" type="button" aria-label="Agregar habitantes">Agregar</button></div>
       <div id="ac-habitantes" class="nombres num"></div>
     </div>
+    <div class="tarjeta pila" style="gap: 12px">
+      <div><h2>Copia de tu acuario</h2><div class="sec">Todo vive en este navegador. Si borras sus datos o cambias de teléfono, se pierde: guarda una copia.</div></div>
+      <div class="fila">
+        <button id="copia-guardar" class="btn" type="button">Guardar copia</button>
+        <button class="btn" type="button" data-abrir-copia>Abrir copia</button>
+      </div>
+    </div>
   </section>
 
   <!-- AHORA -->
@@ -725,6 +738,7 @@
       </div>
       <button id="volver" class="btn" type="button">Volver a mi horario</button>
       <span id="volver-nota" class="sec">"Encender" ignora el horario hasta que toques "Volver a mi horario".</span>
+      <button class="enlace" type="button" data-ayuda-lampara style="align-self: center">Mi lámpara no aparece</button>
     </div>
 
     <div class="tarjeta">
@@ -806,6 +820,28 @@
   </section>
   <p id="version" class="sec num" style="margin: 8px auto 0; text-align: center; font-size: 12px"></p>
 </main>
+<input id="copia-archivo" type="file" accept=".json,application/json" hidden>
+<dialog id="ayuda-lampara" aria-labelledby="al-titulo">
+  <div class="pila" style="gap: 12px">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><h2 id="al-titulo" style="font-size: 20px">Conectar tu lámpara</h2>
+      <button id="al-cerrar" class="chip cerrar" type="button" aria-label="Cerrar"><svg class="ico" aria-hidden="true"><use href="#i-cerrar"/></svg></button></div>
+    <p id="al-sin" hidden></p>
+    <div id="al-con" class="pila" style="gap: 8px">
+      <h2>Revisa primero</h2>
+      <ul><li>La lámpara está encendida y cerca.</li><li>La app oficial está cerrada: la lámpara acepta una sola conexión.</li><li>El Bluetooth está encendido y el navegador tiene permiso para usarlo.</li></ul>
+    </div>
+    <h2>¿Tienes otro modelo?</h2>
+    <p class="sec">Por ahora solo funciona la L900 Pro con el código 0x4657. Con estos datos se puede revisar si la tuya se agrega:</p>
+    <ol><li>Instala nRF Connect, gratis en Android y iPhone.</li><li>Toca "Scan" junto a la lámpara y ábrela en la lista. No le envíes nada.</li><li>Toma captura del nombre, "Manufacturer data" y los servicios. Tapa la dirección MAC.</li><li>Manda la captura con este mensaje a quien te pasó la app.</li></ol>
+    <div id="al-texto">Quiero agregar mi lámpara a Luz del acuario.
+Marca y modelo exacto:
+Medida:
+Teléfono:
+Adjunto la captura de nRF Connect.</div>
+    <button id="al-mensaje" class="btn prim" type="button">Compartir mensaje</button>
+    <button id="al-nombre" class="btn" type="button">Mi L900 Pro dice 0x4657: buscarla</button>
+  </div>
+</dialog>
 
 <nav id="nav" role="tablist" aria-label="Secciones" hidden>
   <button id="t-acuario" type="button" role="tab" aria-controls="tab-acuario"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15c3-1.5 6-1.5 9 0s6 1.5 9 0"/></svg>Acuario</button>

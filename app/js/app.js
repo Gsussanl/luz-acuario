@@ -1,8 +1,9 @@
 import { crearBluetooth } from './ble.js';
 import { iniciarAcuario } from './acuario.js';
+import { armarCopia, leerCopia } from './copia.js';
 import { CANALES, MANUAL, cmdColor, cmdHorario, guardarHorario, ponerHora, dentroDeHorario, encenderSiempre, pasosApagado, PAUSA_APAGADO, horasCompletas } from './protocolo.js';
 
-export const VERSION = '0.9.54-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
+export const VERSION = '0.9.55-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
 const $ = id => document.getElementById(id);
 const COLORES_CSS = ['var(--rojo)', 'var(--verde)', 'var(--azul)', 'var(--uv)'];
 const RAMPAS = [0, 30, 60, 90, 120, 150];
@@ -31,8 +32,8 @@ function avisar(texto, error = false) {
   a.style.animation = 'none'; void a.offsetWidth; a.style.animation = ''; // con el celular acostado en el diseñador flota y se desvanece: reiniciar
 }
 function errorAmigable(e) {
-  if (e?.name === 'NotFoundError') return 'No elegiste ninguna lámpara.';
-  if (e?.name === 'NetworkError') return 'No pude conectar. Cierra la app Week Aqua (la lámpara acepta una sola conexión) y acércate a la lámpara.';
+  if (e?.name === 'NotFoundError') return 'No elegiste ninguna lámpara. La lista solo muestra modelos compatibles.';
+  if (e?.name === 'NetworkError') return 'No pude conectar. Cierra la app oficial de la lámpara (acepta una sola conexión) y acércate a la lámpara.';
   if (e?.name === 'SecurityError' || e?.name === 'NotAllowedError') return 'Chrome no dio permiso de Bluetooth. Revisa los permisos de "Dispositivos cercanos" del navegador.';
   return e?.message || String(e);
 }
@@ -80,15 +81,41 @@ ble.alCambiar(e => {
 // Primero la lámpara que Chrome ya recuerda; si no responde, el siguiente toque abre el selector
 // (Chrome solo abre el selector justo después de un toque, por eso no se encadena).
 let usarSelector = false;
+function ayudaLampara() {
+  const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  $('al-sin').hidden = ble.disponible(); $('al-con').hidden = $('al-nombre').hidden = !ble.disponible();
+  $('al-sin').textContent = iphone ? 'En iPhone, Safari y Chrome no pueden usar Bluetooth. Aquí puedes diseñar tu acuario. Para probar la lámpara, abre este mismo enlace en Bluefy, un navegador gratis de la App Store. Lo que guardes aquí no aparece allá: pásalo con "Guardar copia".'
+    : 'Este navegador no puede usar Bluetooth. Puedes diseñar tu acuario; para conectar la lámpara abre la app en Chrome, en Android o en una computadora con Bluetooth.';
+  $('ayuda-lampara').showModal();
+}
+/** Aviso de conexión con la salida a un toque. */
+function avisarConexion(e) {
+  avisar(errorAmigable(e), true);
+  if (!['NotFoundError', 'ModeloDesconocido'].includes(e?.name)) return;
+  $('aviso').append(Object.assign(document.createElement('button'), { type: 'button', className: 'chip', textContent: 'Mi lámpara no aparece', onclick: ayudaLampara }));
+}
+document.querySelectorAll('[data-ayuda-lampara]').forEach(b => { b.onclick = ayudaLampara; });
+$('al-cerrar').onclick = () => $('ayuda-lampara').close();
+$('al-nombre').onclick = async () => {
+  $('ayuda-lampara').close();
+  try { await ble.enlazar({ porNombre: true }); } catch (e) { avisarConexion(e); }
+};
+$('al-mensaje').onclick = async () => {
+  const text = $('al-texto').textContent;
+  try {
+    if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); $('al-mensaje').textContent = 'Mensaje copiado'; }
+  } catch (e) { if (e.name !== 'AbortError') { getSelection().selectAllChildren($('al-texto')); $('al-mensaje').textContent = 'Cópialo de arriba'; } }
+};
+
 $('chip').onclick = async () => {
   if (ble.conectada()) return ble.desconectar();
-  if (!ble.disponible()) return avisar('Este navegador no tiene Bluetooth web. Ábrela en Chrome para Android.', true);
+  if (!ble.disponible()) return ayudaLampara();
   const d = usarSelector ? null : await ble.recordada().catch(() => null);
   try {
-    if (d) await ble.reconectar(d); else await ble.enlazar();
+    if (d) await ble.reconectar(d); else if (!ble.compruebaModelo()) ayudaLampara(); else await ble.enlazar();
   } catch (e) {
     if (d) { usarSelector = true; return avisar('La lámpara recordada no respondió. Toca "Conectar" otra vez para elegirla de la lista.', true); }
-    avisar(errorAmigable(e), true);
+    avisarConexion(e);
   }
 };
 
@@ -353,6 +380,31 @@ function usarHoras(horas) {
   avisar(`Apagar a las ${hora(h.apagar)}: ${horas.toLocaleString('es-MX')} h de luz completa más amanecer y atardecer. Revisa y toca "Guardar en la lámpara".`);
 }
 
+// ---- Copia del acuario en un archivo ----
+$('copia-guardar').onclick = async () => {
+  const nombre = `copia-${($('titulo').textContent || 'acuario').replace(/[^\p{L}\d-]+/gu, '-')}-${new Date().toLocaleDateString('en-CA')}.json`;
+  const archivo = new File([armarCopia(JSON.parse(localStorage.getItem('acuario')), estado)], nombre, { type: 'application/json' });
+  try {
+    if (navigator.canShare?.({ files: [archivo] })) await navigator.share({ files: [archivo] });
+    else { const u = URL.createObjectURL(archivo); Object.assign(document.createElement('a'), { href: u, download: nombre }).click(); setTimeout(() => URL.revokeObjectURL(u), 5000); avisar('Copia guardada en tus descargas.'); }
+  } catch (e) { if (e.name !== 'AbortError') avisar('No pude guardar la copia: ' + e.message, true); }
+};
+document.querySelectorAll('[data-abrir-copia]').forEach(b => { b.onclick = () => $('copia-archivo').click(); });
+$('copia-archivo').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const antes = localStorage.getItem('acuario');
+  try {
+    const c = leerCopia(await f.text());
+    if (acuario?.registrado() && !confirm(`¿Abrir "${c.acuario.acuario.nombre}"? Reemplaza el acuario, la bitácora y las mezclas que tienes ahora. No cambia nada en la lámpara.`)) return;
+    localStorage.setItem('acuario', JSON.stringify(c.acuario));
+    if (c.luz) { estado = { ...structuredClone(PREDETERMINADO), ...c.luz }; localStorage.setItem('luz-acuario', JSON.stringify(estado)); }
+    location.reload();
+  } catch (x) {
+    if (antes !== null) localStorage.setItem('acuario', antes); else localStorage.removeItem('acuario');
+    avisar(x.name === 'QuotaExceededError' ? 'La copia no cabe en este navegador. No se cambió nada.' : x.message, true);
+  }
+};
+
 // ---- Inicio ----
 pintarAhora();
 pintarHorario();
@@ -364,7 +416,6 @@ iniciarAcuario({ $, avisar, alUsarMezcla: usarMezcla, alUsarHoras: usarHoras, al
     if (m.registrado()) { $('nav').hidden = false; mostrarPestana('t-acuario'); } else m.mostrarBienvenida();
   })
   .catch(() => { $('nav').hidden = false; mostrarPestana('t-ahora'); avisar('No pude cargar el catálogo del acuario. El control de la luz funciona igual.', true); });
-if (!ble.disponible()) avisar('Este navegador no tiene Bluetooth web. Ábrela en Chrome para Android.', true);
 // La versión nombra la caché del service worker: cada publicación (versión nueva) actualiza la app instalada.
 $('version').textContent = `Versión ${VERSION.replace('-', ' ')}`;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register(`sw.js?v=${VERSION}`).catch(() => {});
