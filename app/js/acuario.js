@@ -1,7 +1,7 @@
 // Módulo del acuario: registro, recomendación y bitácora. No sabe nada de Bluetooth;
 // solo le pasa al módulo de luz "usa esta mezcla" o "usa estas horas" cuando el usuario lo pide.
 import { recomendar, horasDeArranque, avisosDeGrupo } from '../../datos/recomendar.js';
-import { MAX_POR_ESPECIE, nado, pasarCapa, PAISAJE, seccionesPara, autocompletar, celdasAObjetos, nuevoId, posicionInicial, numerar, avisosDiseno, vistaFrontal, plantilla, PLANTILLAS, vistaSuperior, listaCompras, esAlfombra, PERFILES, archivoPaisaje, SUSTRATOS, tipoSustrato, sustratoAComprar, granos, TEXTURA_CM, aplicarMatriz, OLAS,
+import { MAX_POR_ESPECIE, nado, pasarCapa, colorMancha, PAISAJE, seccionesPara, autocompletar, celdasAObjetos, nuevoId, posicionInicial, numerar, avisosDiseno, vistaFrontal, plantilla, PLANTILLAS, vistaSuperior, listaCompras, esAlfombra, PERFILES, archivoPaisaje, SUSTRATOS, tipoSustrato, sustratoAComprar, granos, TEXTURA_CM, aplicarMatriz, OLAS,
   aV3, mallaDesde, suavizar, consejosComposicion, gruposAgregar, resumenCompras, historial, sustituir, profundidadDesdeToque, ladoTarjeta, pasoTecla, apoyo, sobreDesdePunto, dibujarObjeto, ponerSilueta, siluetaDesdeAlfa, esMusgo, soporteDe, bDe, profundidad, planoDe, MALLA, ALTO_MIN, ALTO_AVISO, altoMax, sustratoMasAlto } from './diseno.js';
 
 const CLAVE = 'acuario';
@@ -386,12 +386,20 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
   function brillar(id) {
     $('di-vista').querySelectorAll(`[data-o="${id}"]`).forEach(el => { el.classList.remove('brilla'); void el.offsetWidth; el.classList.add('brilla'); });
   }
+  /** Primer paso sobre el dibujo; se va al elegir algo y ya no vuelve en ese navegador. */
+  let guiaVista = false; try { guiaVista = !!localStorage.getItem('guia-diseno'); } catch { /* sin almacenamiento: sale cada vez */ }
+  function pintarGuia() {
+    const hay = diseno().objetos.length;
+    if ((sel || pez) && !guiaVista) { guiaVista = true; try { localStorage.setItem('guia-diseno', '1'); } catch { /* */ } }
+    $('di-guia').hidden = !!hay && guiaVista || !!(sel || pez);
+    $('di-guia').textContent = hay ? 'Toca una planta, roca o pez para moverlo' : 'Elige algo en "Agregar" y toca aquí para ponerlo';
+  }
   function pintarDisenador() {
     const { objetos } = diseno(), { selP } = seleccion(), numeros = numerar(objetos);
     const a = datos.acuario;
     grupo = new Set([...grupo].filter(id => objetos.some(o => o.id === id)));
     if (!grupo.has(sel)) sel = [...grupo][0] || null;
-    $('di-medidas').textContent = `${a.largo} × ${a.alto} cm`;
+    $('di-medidas').textContent = `${a.largo} × ${a.alto} cm · se guarda solo`;
     $('di-zoom-caja').style.setProperty('--prop', (a.alto / a.largo * 1.09).toFixed(3)); // alto/ancho del dibujo (acostado)
     dibujar('di-vista', colorVista(), [...grupo]); pintarPez();
     pintarArriba();
@@ -400,8 +408,8 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     $('di-sustratos').innerHTML = Object.entries(SUSTRATOS).map(([id, x]) => `<button type="button" class="chip planta" data-sustrato="${id}" aria-pressed="${tipo === id}">${x.nombre}</button>`).join('');
     pintarBarra();
     pintarPaleta();
-    $('di-profundidad').setAttribute('aria-pressed', diseno().profundidad !== false);
-    $('di-profundidad').textContent = diseno().profundidad !== false ? 'Profundidad: lo de atrás más oscuro' : 'Profundidad: apagada';
+    $('di-profundidad').checked = diseno().profundidad !== false;
+    pintarGuia();
     if (inmersivo() && sel && sel !== ultimoSel) $('di-panel').scrollTop = 0; // al elegir algo, sus controles arriba de la tarjeta
     ultimoSel = sel;
 
@@ -429,24 +437,34 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
    * Agregar compacto: el buscador (recorre todo el catálogo, rocas y troncos), una fila "En tu acuario" (máximo 6)
    * y "Ver todas": el catálogo agrupado por tipo, cada grupo plegado.
    */
+  let tipoAgregar = 'planta';
+  const TIPOS_AGREGAR = [['planta', 'Plantas'], ['paisaje', 'Rocas y troncos'], ['habitante', 'Peces y más']];
   function pintarPaleta() {
-    const plantasHtml = htmlPaleta($('di-buscar').value, verTodas), hab = htmlHabitantes($('di-buscar').value);
-    $('di-paleta').innerHTML = (plantasHtml.includes('data-agregar') || !hab ? plantasHtml : '') + hab; // "Nada con ese nombre" solo si tampoco hay habitantes
+    const texto = $('di-buscar').value, buscando = !!texto.trim();
+    $('di-tipos').hidden = buscando; // al buscar se recorre todo
+    $('di-tipos').innerHTML = TIPOS_AGREGAR.map(([id, n]) => `<button type="button" data-tipo="${id}" aria-pressed="${tipoAgregar === id}">${n}</button>`).join('');
+    if (!buscando) { $('di-paleta').innerHTML = tipoAgregar === 'habitante' ? htmlHabitantes('') : htmlPaleta('', verTodas, tipoAgregar); return; }
+    const cosas = htmlPaleta(texto, verTodas), hab = htmlHabitantes(texto);
+    $('di-paleta').innerHTML = (cosas.includes('data-agregar') || !hab ? cosas : '') + hab; // "Nada con ese nombre" solo si tampoco hay habitantes
   }
+  $('di-tipos').addEventListener('click', e => { const b = e.target.closest('[data-tipo]'); if (b) { tipoAgregar = b.dataset.tipo; pintarPaleta(); } });
+  /** Botón con su foto: se reconoce la planta, la roca o el pez sin saberse el nombre. */
+  const conFoto = (src, atributos, html) => `<button type="button" class="chip planta${src ? ' con-foto' : ''}" ${atributos}>${src ? `<img src="${src}" alt="" loading="lazy" onerror="this.remove()">` : '+ '}<span>${html}</span></button>`;
+  const fotoCosa = x => { const p = x.planta && plantas.find(z => z.id === x.planta); return p ? p.src || `img/plantas/${p.img || p.id}.png` : archivoPaisaje(PAISAJE.find(z => z.id === x.paisaje)); };
   let verHabitantes = false;
   /** Habitantes en "Agregar": los del acuario con su cantidad y, al abrir la lista o buscar, los demás (primero los que tienen foto). */
   function htmlHabitantes(texto) {
     const f = normal(texto), n = h => datos.habitantes[h.id] || 0, foto = h => !!fotoDe(datos, h.id);
     const lista = especies(datos).filter(h => f ? normal(h.nombre).includes(f) : verHabitantes || n(h)).sort((a, b) => !!n(b) - !!n(a) || foto(b) - foto(a));
     if (f && !lista.length) return '';
-    return `<span class="sec">Habitantes</span><div class="chips envolver">${lista.map(h => `<button type="button" class="chip planta" data-habitante="${h.id}">+ ${escapar(h.nombre)}${n(h) ? ` <span class="sec num">${n(h)}</span>` : foto(h) ? '' : ' <span class="sec">(sin foto)</span>'}</button>`).join('')}
+    return `<span class="sec">${f ? 'Habitantes' : n(lista[0] || {}) ? 'En tu acuario · toca para agregar otro' : 'Aún no tienes habitantes'}</span><div class="chips envolver">${lista.map(h => conFoto(fotoDe(datos, h.id)?.src, `data-habitante="${h.id}"`, escapar(h.nombre) + (n(h) ? ` <span class="sec num">${n(h)}</span>` : foto(h) ? '' : ' <span class="sec">(sin foto)</span>'))).join('')}
       ${f ? '' : `<button type="button" class="chip" data-ver-hab aria-expanded="${verHabitantes}">${verHabitantes ? 'Ocultar la lista' : 'Ver todos'}</button>`}<button type="button" class="chip" data-otro-hab>Otro o subir foto</button></div>`;
   }
   /** Chips de la paleta. tipo: 'planta' o 'paisaje' para mostrar solo eso (al cambiar una cosa por otra). */
   function htmlPaleta(texto, ver, tipo) {
     const { selP } = seleccion();
     const f = texto.trim().toLowerCase(), vale = x => !tipo || !!x[tipo];
-    const chip = x => `<button type="button" class="chip planta" data-agregar='${JSON.stringify({ planta: x.planta, paisaje: x.paisaje })}'>+ ${escapar(x.texto)}${x.otra ? ' <span class="sec">(no está en tu lista)</span>' : ''}</button>`;
+    const chip = x => conFoto(fotoCosa(x), `data-agregar='${JSON.stringify({ planta: x.planta, paisaje: x.paisaje })}'`, escapar(x.texto) + (x.otra ? ' <span class="sec">(no está en tu lista)</span>' : ''));
     if (f) {
       const todo = [
         ...selP.map(p => ({ planta: p.id, texto: p.nombre, busca: p.nombre + ' ' + p.cientifico })),
@@ -457,8 +475,9 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     }
     const mias = tipo === 'paisaje' ? [] : selP.slice(0, 6).map(p => ({ planta: p.id, texto: p.nombre }));
     const grupos = gruposAgregar(plantas).map(g => ({ ...g, items: g.items.filter(vale) })).filter(g => g.items.length);
+    if (tipo === 'paisaje') return grupos.map(g => `<span class="sec">${g.nombre}</span><div class="chips envolver">${g.items.map(chip).join('')}</div>`).join(''); // son pocas: todas a la vista
     return (mias.length ? `<span class="sec">En tu acuario</span><div class="chips envolver">${mias.map(chip).join('')}</div>` : '')
-      + `<button type="button" class="chip" data-todas aria-expanded="${ver}" style="align-self: flex-start">${ver ? 'Ocultar la lista' : 'Ver todas'}</button>`
+      + `<button type="button" class="chip" data-todas aria-expanded="${ver}" style="align-self: flex-start">${ver ? 'Ocultar la lista' : 'Ver todas las plantas'}</button>`
       + (ver ? `<div class="pila paleta-todas" style="gap: 2px">${grupos.map(g =>
         `<details class="plegable" data-grupo="${g.nombre}"${gruposAbiertos.has(g.nombre) ? ' open' : ''}><summary><span class="sec">${g.nombre} (${g.items.length})</span></summary>
           <div class="chips envolver" style="padding: 4px 0 8px">${g.items.map(chip).join('')}</div></details>`).join('')}</div>` : '');
@@ -664,7 +683,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     $(`di-${k}`).onchange = () => { guardar(); pintarDisenador(); };
   }
   $('di-color-0').onclick = () => cambiar(o => { delete o.color; });
-  $('di-profundidad').onclick = () => {
+  $('di-profundidad').onchange = () => {
     const d = diseno(); d.profundidad = d.profundidad === false; // undefined (encendida) ⇄ false
     if (d.profundidad) delete d.profundidad;
     guardar(); pintarDisenador();
@@ -682,7 +701,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     const lista = diseno().objetos.filter(o => o.bloqueado);
     $('di-bloqueados').hidden = !lista.length;
     $('di-bloqueados-t').textContent = `Bloqueados (${lista.length})`;
-    $('di-ver-candados').setAttribute('aria-pressed', verCandados); $('di-ver-candados').textContent = `Mostrar candados: ${verCandados ? 'sí' : 'no'}`;
+    $('di-ver-candados').checked = verCandados;
     $('disenador').classList.toggle('ver-candados', verCandados);
     if (!lista.length) desbloqueando = false;
     $('di-candado').hidden = !lista.length; $('di-candado').setAttribute('aria-pressed', desbloqueando);
@@ -697,7 +716,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     desbloqueando = !desbloqueando; pintarBloqueados();
     if (desbloqueando) avisar('Toca lo que quieres desbloquear. Toca el candado otra vez para salir.');
   };
-  $('di-ver-candados').onclick = () => { verCandados = !verCandados; pintarBloqueados(); };
+  $('di-ver-candados').onchange = e => { verCandados = e.target.checked; pintarBloqueados(); };
   function desbloquear(id) {
     const o = diseno().objetos.find(z => z.id === id); if (!o) return;
     desbloqueando = false; delete o.bloqueado; elegir(o.id); guardar(); pintarDisenador(); brillar(o.id);
@@ -1264,6 +1283,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
   let arrastreArriba = null;
   $('di-arriba').addEventListener('contextmenu', e => e.preventDefault());
   $('di-arriba').addEventListener('pointerdown', e => {
+    if (!e.target.closest('svg')) return; // los letreros y la leyenda no son acuario
     if (editandoMalla) return pincelar(e, true);
     if (poniendo) {
       const objs = diseno().objetos, a = datos.acuario, ancho = a.ancho || 40, svg = $('di-arriba').querySelector('svg').getBoundingClientRect();
@@ -1342,8 +1362,10 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
   });
   // ---------- Forma del sustrato ----------
   function pintarArriba() {
-    $('di-arriba').innerHTML = vistaSuperior({ acuario: datos.acuario, objetos: diseno().objetos, catalogo: plantas, seleccion: [...grupo],
-      sustrato: diseno().sustrato, malla: editandoMalla ? { elegidos: [...puntos] } : null });
+    const numeros = Object.entries(numerar(diseno().objetos)).map(([id, n]) => ({ n, p: plantas.find(z => z.id === id) })).filter(x => x.p);
+    $('di-arriba').innerHTML = '<div class="sec orilla">Fondo del acuario</div>' + vistaSuperior({ acuario: datos.acuario, objetos: diseno().objetos, catalogo: plantas, seleccion: [...grupo],
+      sustrato: diseno().sustrato, malla: editandoMalla ? { elegidos: [...puntos] } : null }) + '<div class="sec orilla">Frente (donde lo miras)</div>'
+      + (editandoMalla || !numeros.length ? '' : `<div class="leyenda-arriba sec">${numeros.map(({ n, p }) => `<span><b style="background:${colorMancha(p)}">${n}</b>${escapar(p.nombre)}</span>`).join('')}</div>`);
   }
   /** Controles de atajo: altura al frente, cuánto más alto atrás (con la altura total) y la forma. */
   function pintarAtajos() {
@@ -1479,7 +1501,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     d.objetos = automatico(); elegir(null); guardar(); pintarDisenador();
   };
   $('di-vaciar').onclick = () => {
-    if (!confirm('¿Vaciar todo el diseño?')) return;
+    if (!confirm('¿Quitar todas las plantas, rocas y troncos del diseño? Los habitantes se quedan.')) return;
     diseno().objetos = []; elegir(null); guardar(); pintarDisenador();
   };
   $('di-listo').onclick = () => {

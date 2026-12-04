@@ -1029,6 +1029,8 @@ const tonoAltura = (h, min, max) => {
 /** Vista de arriba: ancho (radio, en cm) desde el que una mancha lleva su número. */
 const MANCHA_CON_NUMERO = 6.5;
 
+/** Color de cada planta en la vista de arriba y en su leyenda. */
+export const colorMancha = p => p.rojo ? '#B5483A' : esAlfombra(p) ? '#7CC46A' : '#4E9B4F';
 /**
  * Vista desde arriba (SVG en cm): el fondo arriba, el frente abajo. Tocar una mancha elige el objeto.
  * Con malla = { elegidos }: se edita la forma del sustrato (mapa de alturas con sus puntos; los objetos quedan tenues).
@@ -1060,7 +1062,7 @@ export function vistaSuperior({ acuario, objetos, catalogo, seleccion = [], sust
     }
     const p = catalogo.find(z => z.id === o.planta); if (!p) return '';
     const rx = 10 * e * (esAlfombra(p) ? 1 : 0.8) * (o.sobre ? 0.6 : 1), ry = (esAlfombra(p) ? 5 : 4.5) * e * (o.sobre ? 0.6 : 1);
-    const color = p.rojo ? '#B5483A' : esAlfombra(p) ? '#7CC46A' : '#4E9B4F';
+    const color = colorMancha(p);
     rotular(o, x, y - ry - 1.2, p.nombre);
     // El número solo en las manchas grandes; en las chicas, un punto (con muchas plantas los números se enciman).
     const marca = rx >= MANCHA_CON_NUMERO
@@ -1083,8 +1085,6 @@ export function vistaSuperior({ acuario, objetos, catalogo, seleccion = [], sust
   }
   return `<svg class="vista-superior${malla ? ' editando' : ''}" viewBox="-2 -2 ${largo + 4} ${ancho + 4}" role="img" aria-label="Vista del acuario desde arriba">
     <rect x="0" y="0" width="${largo}" height="${ancho}" rx="2" fill="${SUSTRATOS[tipoSustrato(acuario)].colores[1]}" stroke="#5A6470" stroke-width=".6"/>
-    <text x="${largo / 2}" y="-0.4" font-size="2.6" text-anchor="middle" fill="#8B96A0">fondo</text>
-    <text x="${largo / 2}" y="${ancho + 1.9}" font-size="2.6" text-anchor="middle" fill="#8B96A0">frente</text>
     ${malla ? `${mapa}<g style="opacity:.22;pointer-events:none">${formas}</g>${puntos}` : formas}</svg>`;
 }
 

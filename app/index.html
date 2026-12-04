@@ -93,8 +93,23 @@
   .vista-frontal img.pez { filter: var(--f, none); } #di-vista img.fantasma { opacity: .3; }
   .vista-frontal :is(img.pez, img.fantasma) { pointer-events: none; } /* se buscan por cercanía (pezBajoElDedo): son muy chicos para acertarles */
   #di-pez { flex-wrap: wrap; gap: 8px; } #di-pez .chip { flex: none; padding: 0 12px; } #di-pez-t { flex: 1; } #di-pez .acciones { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
-  html:not(.inmersivo) #di-pez :is(#di-pez-atras, #di-pez-adelante) { flex: 1 1 40%; border-color: var(--acento); }
+  .capas { display: contents; } html:not(.inmersivo) .capas { display: flex; gap: 8px; flex: 1 1 240px; } html:not(.inmersivo) #di-pez .capas .chip { flex: 1; border-color: var(--acento); } /* las dos siempre juntas */
   #di-panel > #di-pez { position: sticky; top: 0; z-index: 5; } /* a la vista aunque se desplace el panel */
+  .chip.cerrar { width: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex: none; } #di-pez .chip.cerrar { padding: 0; }
+  .acciones-4 { gap: 6px; } .acciones-4 .btn { flex: 1 1 auto; min-width: 0; padding: 0 4px; font-size: 14px; } html.inmersivo .acciones-4 .btn { font-size: 13px; }
+  #di-soltar span, html.inmersivo #di-soltar svg { display: none; } html.inmersivo #di-soltar { width: auto; padding: 0 12px; } html.inmersivo #di-soltar span { display: inline; } /* ahí la ✕ ya cierra el panel */
+  .quitar-todo { background: none; border-color: transparent; color: var(--sec); font-size: 13px; }
+  .tipos { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--sup); }
+  .tipos button { height: 40px; padding: 0 4px; border: 0; border-radius: 8px; background: none; color: var(--sec); font-size: 13px; }
+  .tipos button[aria-pressed="true"] { background: var(--sup2); color: var(--texto); font-weight: 500; }
+  .chip.con-foto { height: 44px; padding: 0 12px 0 4px; border-radius: 12px; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; }
+  .chip.con-foto img { width: 36px; height: 36px; object-fit: contain; flex: none; } .chip.con-foto > span { overflow: hidden; text-overflow: ellipsis; }
+  #di-marco { position: relative; }
+  #di-guia { position: absolute; z-index: 5; top: 20%; left: 50%; translate: -50% 0; width: max-content; max-width: calc(100% - 32px); padding: 8px 16px; border-radius: 12px; text-align: center; font-size: 14px; text-wrap: balance; pointer-events: none;
+    background: rgba(14,17,20,.88); border: 1px solid var(--linea); }
+  html.inmersivo #di-marco { height: 100%; } #disenador.poniendo #di-guia { display: none; }
+  .orilla { text-align: center; } .leyenda-arriba { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-top: 4px; }
+  .leyenda-arriba b { display: inline-grid; place-content: center; width: 18px; height: 18px; margin-right: 4px; border-radius: 50%; color: #fff; font-size: 11px; }
   #di-pez-grupo[aria-pressed=true] { background: var(--acento); color: var(--bg); }
   #di-vista img.pez.elegido { filter: var(--f,) drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 4px var(--sol)); }
   .opcion { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--linea); background: var(--sup); cursor: pointer; }
@@ -294,7 +309,7 @@
   html.inmersivo #di-panel:is(.arriba, .abajo) { left: 8px; right: 8px; width: auto; max-height: 45dvh; }
   html.inmersivo #di-panel.abajo { top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); }
   html.inmersivo #disenador[data-panel="agregar"] #di-panel > :not(#di-general, .panel-barra),
-  html.inmersivo #disenador[data-panel="agregar"] #di-general > :not(#di-agregar) { display: none; }
+  html.inmersivo #disenador[data-panel="agregar"] #di-general > :not(#di-agregar), html.inmersivo #disenador[data-panel="mas"] #di-agregar { display: none; }
   html.inmersivo :is(#di-poner, #di-pez) { position: fixed; z-index: 85; top: calc(8px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); max-width: calc(100% - 340px); }
   html.inmersivo #di-pez { max-width: none; flex-wrap: nowrap; padding: 4px; } html.inmersivo #di-pez-t { display: none; } html.inmersivo #di-pez .acciones { order: -1; width: auto; } html.inmersivo :is(#di-pez, #di-pez .acciones) { gap: 4px; } html.inmersivo #di-pez .chip { padding: 0 8px; }
   html.inmersivo #disenador[data-panel] #di-pez { right: auto; left: calc(12px + env(safe-area-inset-left)); max-width: calc(100% - 340px); } /* el panel abierto está a la derecha */
@@ -361,7 +376,7 @@
     <div class="di-cols">
     <div class="di-izq pila">
     <div id="di-poner" class="poner" role="status" hidden><span id="di-poner-t"></span><button id="di-poner-cancelar" class="chip" type="button">Cancelar</button></div>
-    <div id="di-zoom-caja" class="zoom-caja"><div id="di-vista"></div></div>
+    <div id="di-marco"><div id="di-zoom-caja" class="zoom-caja"><div id="di-vista"></div></div><div id="di-guia" role="status" hidden></div></div>
     <div id="di-barra" class="zoom-barra">
       <span class="agarradera solo-inm" title="Mover la barra"><svg class="ico" aria-hidden="true"><use href="#i-agarre"/></svg></span>
       <button id="di-b-listo" class="btn prim solo-inm" type="button">Listo</button>
@@ -380,15 +395,15 @@
       <span class="sec">Dos dedos: acercar y mover</span>
     </div>
     <div id="di-pez" class="poner" hidden>
-      <span id="di-pez-t" role="status"></span><button id="di-pez-listo" class="chip" type="button">Listo</button>
+      <span id="di-pez-t" role="status"></span><button id="di-pez-listo" class="chip cerrar" type="button" aria-label="Dejar de editarlo" title="Dejar de editarlo"><svg class="ico" aria-hidden="true"><use href="#i-cerrar"/></svg></button>
       <div class="acciones">
         <button id="di-pez-grupo" class="chip planta" type="button" aria-pressed="false" aria-label="Todo el grupo">Grupo</button>
         <button id="di-pez-voltear" class="chip" type="button">Voltear</button>
         <button id="di-pez-izq" class="chip" type="button" aria-label="Inclinar a la izquierda" title="Inclinar a la izquierda"><svg class="ico" aria-hidden="true"><use href="#i-giro"/></svg></button>
         <button id="di-pez-der" class="chip" type="button" aria-label="Inclinar a la derecha" title="Inclinar a la derecha"><svg class="ico" aria-hidden="true" style="transform: scaleX(-1)"><use href="#i-giro"/></svg></button>
         <button id="di-pez-quitar" class="chip" type="button">Quitar</button>
-        <button id="di-pez-atras" class="chip" type="button" title="Pasar detrás de la planta, roca o tronco que toca">Detrás</button>
-        <button id="di-pez-adelante" class="chip" type="button" title="Pasar delante de la planta, roca o tronco que toca">Delante</button>
+        <span class="capas"><button id="di-pez-atras" class="chip" type="button" title="Pasar detrás de la planta, roca o tronco que toca">Detrás</button>
+        <button id="di-pez-adelante" class="chip" type="button" title="Pasar delante de la planta, roca o tronco que toca">Delante</button></span>
       </div>
     </div>
     <span id="di-faltan" class="sec"></span>
@@ -396,27 +411,38 @@
     <div id="di-panel" class="di-der pila">
     <div class="panel-barra solo-inm"><span class="agarradera" title="Mover"><svg class="ico" aria-hidden="true"><use href="#i-agarre"/></svg></span><button id="di-panel-cerrar" class="chip" type="button" aria-label="Cerrar"><svg class="ico" aria-hidden="true"><use href="#i-cerrar"/></svg></button></div>
     <details id="di-ayuda" class="plegable">
-      <summary><span class="sec">Toca algo para elegirlo y arrástralo</span></summary>
+      <summary><span class="sec">Cómo se usa</span></summary>
       <ul class="ayuda sec">
+        <li>Toca algo para elegirlo y arrástralo para moverlo.</li>
         <li>Si hay algo encima, toca otra vez para elegir lo de atrás.</li>
         <li>Hacia abajo queda más al frente. Todo se apoya en la arena.</li>
         <li>Los habitantes también se mueven: toca uno y arrástralo, solo o con todo su grupo. Con los botones cambias hacia dónde van.</li>
         <li>Para que un pez nade detrás de una planta, arrástralo encima de ella y toca "Detrás".</li>
-        <li>Para poner una planta sobre una roca o tronco, elígela, toca "Unir a roca o tronco" y luego el punto exacto.</li>
+        <li>Para poner una planta sobre una roca o tronco, elígela, abre "Más ajustes", toca "Unir a roca o tronco" y luego el punto exacto.</li>
       </ul>
     </details>
     <div id="di-sel" class="tarjeta pila" style="gap: 12px; padding: 12px 16px" hidden>
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
         <b id="di-sel-nombre"></b>
-        <button id="di-soltar" class="chip" type="button">Listo</button>
+        <button id="di-soltar" class="chip cerrar" type="button" aria-label="Soltar: dejar de editarlo" title="Dejar de editarlo"><svg class="ico" aria-hidden="true"><use href="#i-cerrar"/></svg><span>Soltar</span></button>
       </div>
+      <div class="fila acciones-4">
+        <button id="di-atras" class="btn" type="button" title="Más atrás en el acuario">Detrás</button>
+        <button id="di-frente" class="btn" type="button" title="Más al frente en el acuario">Delante</button>
+        <button id="di-duplicar" class="btn" type="button">Duplicar</button>
+        <button id="di-borrar" class="btn" type="button">Borrar</button>
+      </div>
+      <label class="pila" style="gap: 4px"><span class="sec">Tamaño · <span id="di-tamano-v" class="num">100 %</span></span>
+        <input id="di-tamano" type="range" min="10" max="200" step="5" value="100" aria-label="Tamaño"></label>
+      <details id="di-mas" class="plegable">
+      <summary><span>Más ajustes</span></summary>
+      <div class="pila" style="gap: 12px; padding-top: 12px">
+      <button id="di-voltear" class="btn" type="button">Voltear</button>
       <button id="di-cambiar" class="btn" type="button" aria-expanded="false">Cambiar por…</button>
       <div id="di-cambiar-caja" class="pila" style="gap: 8px" hidden>
         <label class="campo"><span class="solo-lector">Buscar con qué cambiarla</span><input id="di-cambiar-buscar" type="search" placeholder="Buscar con qué cambiarla"></label>
         <div id="di-cambiar-lista" class="pila" style="gap: 8px"></div>
       </div>
-      <label class="pila" style="gap: 4px"><span class="sec">Tamaño · <span id="di-tamano-v" class="num">100 %</span></span>
-        <input id="di-tamano" type="range" min="10" max="200" step="5" value="100" aria-label="Tamaño"></label>
       <label id="di-copias-fila" class="pila" style="gap: 4px"><span class="sec">Plantas en la mata · <span id="di-copias-v" class="num">3</span></span>
         <input id="di-copias" type="range" min="1" max="8" step="1" value="3" aria-label="Plantas en la mata"></label>
       <div id="di-unir-fila" class="pila" style="gap: 8px" hidden>
@@ -443,15 +469,6 @@
       <label id="di-enterrar-fila" class="pila" style="gap: 4px" hidden><span class="sec">Enterrar · <span id="di-enterrar-v" class="num">0 %</span></span>
         <input id="di-enterrar" type="range" min="0" max="60" step="5" value="0" aria-label="Enterrar en la arena"></label>
       <div class="fila">
-        <button id="di-voltear" class="btn" type="button">Voltear</button>
-        <button id="di-duplicar" class="btn" type="button">Duplicar</button>
-        <button id="di-borrar" class="btn" type="button">Borrar</button>
-      </div>
-      <div class="fila">
-        <button id="di-atras" class="btn" type="button">Enviar atrás</button>
-        <button id="di-frente" class="btn" type="button">Traer al frente</button>
-      </div>
-      <div class="fila">
         <button id="di-varios" class="btn" type="button" aria-pressed="false">Elegir varios</button>
         <button id="di-especie" class="btn" type="button">Toda la especie</button>
       </div>
@@ -468,6 +485,8 @@
         </div>
       </details>
       <button id="di-bloquear" class="btn" type="button">Bloquear (que no se elija al tocar)</button>
+      </div>
+      </details>
     </div>
     <!-- Lo general: se oculta mientras hay algo elegido (el panel muestra solo su edición). -->
     <div id="di-general" class="pila">
@@ -475,12 +494,13 @@
       <summary><h2 id="di-bloqueados-t">Bloqueados</h2></summary>
       <span class="sec" style="display: block; padding-top: 8px">Toca un nombre para ver cuál es en el dibujo.</span>
       <div id="di-bloqueados-lista" class="lista"></div>
-      <button id="di-ver-candados" class="btn" type="button" aria-pressed="false" style="width: 100%; margin-top: 8px">Mostrar candados: no</button>
+      <label class="interruptor" style="margin-top: 8px"><span>Mostrar candados en el dibujo</span><input id="di-ver-candados" type="checkbox"></label>
       <button id="di-desbloquear-todos" class="btn" type="button" style="width: 100%; margin-top: 8px">Desbloquear todos</button>
     </details>
     <div id="di-agregar" class="pila" style="gap: 8px">
       <h2>Agregar</h2>
       <label class="campo"><span class="solo-lector">Buscar planta, roca, tronco o habitante</span><input id="di-buscar" type="search" placeholder="Buscar planta, roca, tronco o pez"></label>
+      <div id="di-tipos" class="tipos" role="group" aria-label="Qué agregar"></div>
       <div id="di-paleta" class="pila" style="gap: 8px"></div>
     </div>
     <div class="pila" style="gap: 8px">
@@ -501,17 +521,14 @@
         <summary><h2>Empezar con un estilo</h2></summary>
         <div id="di-plantillas" class="chips envolver" style="padding-top: 8px"></div>
       </details>
-      <button id="di-profundidad" class="btn" type="button" aria-pressed="true">Profundidad: lo de atrás más oscuro</button>
-      <div class="fila">
-        <button id="di-auto" class="btn" type="button">Autocompletar</button>
-        <button id="di-vaciar" class="btn" type="button">Vaciar</button>
-      </div>
+      <label class="interruptor"><span>Oscurecer un poco lo de atrás</span><input id="di-profundidad" type="checkbox" checked></label>
+      <button id="di-auto" class="btn" type="button">Acomodar mis plantas por mí</button>
     </div>
     <div id="di-arriba-bloque" class="pila" style="gap: 8px">
-      <h2>Vista desde arriba <span class="sec" style="font-weight: 400">· toca una mancha para elegirla</span></h2>
+      <h2>Vista desde arriba <span class="sec" style="font-weight: 400">· toca algo para elegirlo</span></h2>
       <div id="di-arriba"></div>
       <div id="di-malla" class="tarjeta pila" style="gap: 12px; padding: 12px 16px" hidden>
-        <div class="fila" style="align-items: center"><b>Forma del sustrato</b><button id="di-malla-listo" class="chip" type="button" style="flex: 0 0 auto">Listo</button></div>
+        <div class="fila" style="align-items: center"><b>Forma del sustrato</b><button id="di-malla-listo" class="chip cerrar" type="button" style="flex: 0 0 auto" aria-label="Dejar de dar forma" title="Dejar de dar forma"><svg class="ico" aria-hidden="true"><use href="#i-cerrar"/></svg></button></div>
         <span id="di-malla-info" class="sec">Toca o pasa el dedo por los puntos para elegir una zona. Más claro = más alto.</span>
         <div class="pila" style="gap: 4px"><span class="sec">Pincel</span><div id="di-pincel" class="chips envolver"></div></div>
         <div class="fila">
@@ -537,6 +554,7 @@
       </div>
     </details>
     <button id="di-imagen" class="btn" type="button">Guardar imagen</button>
+    <button id="di-vaciar" class="btn quitar-todo" type="button">Quitar todo del diseño</button>
     </div>
     </div>
     </div>
