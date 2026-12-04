@@ -98,6 +98,8 @@
   .chip.cerrar { width: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex: none; } #di-pez .chip.cerrar { padding: 0; }
   .acciones-4 { gap: 6px; } .acciones-4 .btn { flex: 1 1 auto; min-width: 0; padding: 0 4px; font-size: 14px; } html.inmersivo .acciones-4 .btn { font-size: 13px; }
   #di-soltar span, html.inmersivo #di-soltar svg { display: none; } html.inmersivo #di-soltar { width: auto; padding: 0 12px; } html.inmersivo #di-soltar span { display: inline; } /* ahí la ✕ ya cierra el panel */
+  #di-ajustes { margin: 0 0 -12px; } #di-ajustes > details { border-top: 1px solid var(--linea); } #di-ajustes > details > summary { min-height: 48px; scroll-margin-top: 56px; /* la barra del panel flotante */ } #di-ajustes > details > summary::after { margin-left: auto; } #di-ajustes > details > summary .ico { color: var(--sec); }
+  #di-ajustes > details > .pila { gap: 12px; padding: 4px 0 16px; }
   .quitar-todo { background: none; border-color: transparent; color: var(--sec); font-size: 13px; }
   .tipos { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--sup); }
   .tipos button { height: 40px; padding: 0 4px; border: 0; border-radius: 8px; background: none; color: var(--sec); font-size: 13px; }
@@ -338,6 +340,8 @@
   <symbol id="i-candado" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
   <symbol id="i-completa" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></symbol>
   <symbol id="i-reducir" viewBox="0 0 24 24"><path d="M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7"/></symbol>
+  <symbol id="i-cambiar" viewBox="0 0 24 24"><path d="M4 9h15l-4-4M20 15H5l4 4"/></symbol>
+  <symbol id="i-color" viewBox="0 0 24 24"><path d="M12 3.5s6.5 6.6 6.5 11a6.5 6.5 0 0 1-13 0c0-4.4 6.5-11 6.5-11Z"/></symbol>
   <symbol id="i-giro" viewBox="0 0 24 24"><path d="M5 5v4.5h4.5M5.5 9.5A7.5 7.5 0 1 1 4.5 13"/></symbol>
   <symbol id="i-foto" viewBox="0 0 24 24"><path d="M12 16V5M7.5 9.5 12 5l4.5 4.5M5 19h14"/></symbol>
   <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
@@ -418,7 +422,7 @@
         <li>Hacia abajo queda más al frente. Todo se apoya en la arena.</li>
         <li>Los habitantes también se mueven: toca uno y arrástralo, solo o con todo su grupo. Con los botones cambias hacia dónde van.</li>
         <li>Para que un pez nade detrás de una planta, arrástralo encima de ella y toca "Detrás".</li>
-        <li>Para poner una planta sobre una roca o tronco, elígela, abre "Más ajustes", toca "Unir a roca o tronco" y luego el punto exacto.</li>
+        <li>Para poner una planta sobre una roca o tronco, elígela, abre "Unir, elegir varias y bloquear", toca "Unir a roca o tronco" y luego el punto exacto.</li>
       </ul>
     </details>
     <div id="di-sel" class="tarjeta pila" style="gap: 12px; padding: 12px 16px" hidden>
@@ -434,17 +438,46 @@
       </div>
       <label class="pila" style="gap: 4px"><span class="sec">Tamaño · <span id="di-tamano-v" class="num">100 %</span></span>
         <input id="di-tamano" type="range" min="10" max="200" step="5" value="100" aria-label="Tamaño"></label>
-      <details id="di-mas" class="plegable">
-      <summary><span>Más ajustes</span></summary>
-      <div class="pila" style="gap: 12px; padding-top: 12px">
-      <button id="di-voltear" class="btn" type="button">Voltear</button>
-      <button id="di-cambiar" class="btn" type="button" aria-expanded="false">Cambiar por…</button>
-      <div id="di-cambiar-caja" class="pila" style="gap: 8px" hidden>
+      <div id="di-ajustes">
+      <details id="di-cambiar" class="plegable" name="ajustes">
+        <summary><svg class="ico" aria-hidden="true"><use href="#i-cambiar"/></svg><span>Cambiar por otra</span></summary>
+        <div class="pila">
+      <div class="pila" style="gap: 8px">
         <label class="campo"><span class="solo-lector">Buscar con qué cambiarla</span><input id="di-cambiar-buscar" type="search" placeholder="Buscar con qué cambiarla"></label>
         <div id="di-cambiar-lista" class="pila" style="gap: 8px"></div>
       </div>
+        </div>
+      </details>
+      <details id="di-giros" class="plegable" name="ajustes">
+        <summary><svg class="ico" aria-hidden="true"><use href="#i-giro"/></svg><span>Forma y giro</span></summary>
+        <div class="pila">
+      <div id="di-forma-fila" class="pila" style="gap: 4px" hidden><span class="sec">Forma</span><div id="di-formas" class="chips envolver"></div></div>
       <label id="di-copias-fila" class="pila" style="gap: 4px"><span class="sec">Plantas en la mata · <span id="di-copias-v" class="num">3</span></span>
         <input id="di-copias" type="range" min="1" max="8" step="1" value="3" aria-label="Plantas en la mata"></label>
+      <div class="pila" style="gap: 4px"><span class="sec">Giro · <span id="di-giro-v" class="num">0°</span></span>
+        <div class="ajuste"><button class="paso" type="button" data-giro="-1" aria-label="Girar 1° a la izquierda">‹</button>
+          <input id="di-giro" type="range" min="-180" max="180" step="1" value="0" aria-label="Giro">
+          <button class="paso" type="button" data-giro="1" aria-label="Girar 1° a la derecha">›</button></div></div>
+      <label id="di-enterrar-fila" class="pila" style="gap: 4px" hidden><span class="sec">Enterrar · <span id="di-enterrar-v" class="num">0 %</span></span>
+        <input id="di-enterrar" type="range" min="0" max="60" step="5" value="0" aria-label="Enterrar en la arena"></label>
+      <button id="di-voltear" class="btn" type="button">Voltear</button>
+        </div>
+      </details>
+      <details id="di-color" class="plegable" name="ajustes">
+        <summary><svg class="ico" aria-hidden="true"><use href="#i-color"/></svg><span>Color y brillo</span></summary>
+        <div class="pila">
+          <label class="pila" style="gap: 4px"><span class="sec">Color · <span id="di-sat-v" class="num">100 %</span></span>
+            <input id="di-sat" type="range" min="50" max="150" step="5" value="100" aria-label="Color (saturación)"></label>
+          <label class="pila" style="gap: 4px"><span class="sec">Brillo · <span id="di-brillo-v" class="num">100 %</span></span>
+            <input id="di-brillo" type="range" min="60" max="120" step="5" value="100" aria-label="Brillo"></label>
+          <label class="pila" style="gap: 4px"><span class="sec">Tono · <span id="di-tono-v" class="num">0°</span></span>
+            <input id="di-tono" type="range" min="-20" max="20" step="1" value="0" aria-label="Tono"></label>
+          <button id="di-color-0" class="btn" type="button">Color original</button>
+        </div>
+      </details>
+      <details id="di-grupo" class="plegable" name="ajustes">
+        <summary><svg class="ico" aria-hidden="true"><use href="#i-candado"/></svg><span>Unir, elegir varias y bloquear</span></summary>
+        <div class="pila">
       <div id="di-unir-fila" class="pila" style="gap: 8px" hidden>
         <button id="di-unir" class="btn" type="button" aria-pressed="false">Unir a roca o tronco</button>
         <div id="di-unido" class="pila union" style="gap: 8px" hidden>
@@ -461,32 +494,14 @@
           <button id="di-separar" class="btn" type="button">Separar (volver a la arena)</button>
         </div>
       </div>
-      <div id="di-forma-fila" class="pila" style="gap: 4px" hidden><span class="sec">Forma</span><div id="di-formas" class="chips envolver"></div></div>
-      <div class="pila" style="gap: 4px"><span class="sec">Giro · <span id="di-giro-v" class="num">0°</span></span>
-        <div class="ajuste"><button class="paso" type="button" data-giro="-1" aria-label="Girar 1° a la izquierda">‹</button>
-          <input id="di-giro" type="range" min="-180" max="180" step="1" value="0" aria-label="Giro">
-          <button class="paso" type="button" data-giro="1" aria-label="Girar 1° a la derecha">›</button></div></div>
-      <label id="di-enterrar-fila" class="pila" style="gap: 4px" hidden><span class="sec">Enterrar · <span id="di-enterrar-v" class="num">0 %</span></span>
-        <input id="di-enterrar" type="range" min="0" max="60" step="5" value="0" aria-label="Enterrar en la arena"></label>
       <div class="fila">
-        <button id="di-varios" class="btn" type="button" aria-pressed="false">Elegir varios</button>
+        <button id="di-varios" class="btn" type="button" aria-pressed="false">Elegir varias</button>
         <button id="di-especie" class="btn" type="button">Toda la especie</button>
       </div>
-      <details id="di-color" class="plegable">
-        <summary><span class="sec">Color, brillo y tono</span></summary>
-        <div class="pila" style="gap: 8px; padding-top: 8px">
-          <label class="pila" style="gap: 4px"><span class="sec">Color · <span id="di-sat-v" class="num">100 %</span></span>
-            <input id="di-sat" type="range" min="50" max="150" step="5" value="100" aria-label="Color (saturación)"></label>
-          <label class="pila" style="gap: 4px"><span class="sec">Brillo · <span id="di-brillo-v" class="num">100 %</span></span>
-            <input id="di-brillo" type="range" min="60" max="120" step="5" value="100" aria-label="Brillo"></label>
-          <label class="pila" style="gap: 4px"><span class="sec">Tono · <span id="di-tono-v" class="num">0°</span></span>
-            <input id="di-tono" type="range" min="-20" max="20" step="1" value="0" aria-label="Tono"></label>
-          <button id="di-color-0" class="btn" type="button">Color original</button>
+      <button id="di-bloquear" class="btn" type="button">Bloquear (que no se elija al tocar)</button>
         </div>
       </details>
-      <button id="di-bloquear" class="btn" type="button">Bloquear (que no se elija al tocar)</button>
       </div>
-      </details>
     </div>
     <!-- Lo general: se oculta mientras hay algo elegido (el panel muestra solo su edición). -->
     <div id="di-general" class="pila">

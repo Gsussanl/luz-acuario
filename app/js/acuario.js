@@ -490,12 +490,13 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
   let cambiarTodas = false;
   const tipoDe = o => o?.planta ? 'planta' : 'paisaje';
   function pintarCambiar() {
-    $('di-cambiar').setAttribute('aria-expanded', cambiando);
-    $('di-cambiar').textContent = cambiando ? 'Cambiar por… (toca aquí para cerrar)' : 'Cambiar por…';
-    $('di-cambiar-caja').hidden = !cambiando;
+    $('di-cambiar').open = cambiando;
     if (cambiando) $('di-cambiar-lista').innerHTML = htmlPaleta($('di-cambiar-buscar').value, cambiarTodas, tipoDe(elegido()));
   }
-  $('di-cambiar').onclick = () => { cambiando = !cambiando; $('di-cambiar-buscar').value = ''; pintarCambiar(); if (cambiando) $('di-cambiar-buscar').focus({ preventScroll: true }); };
+  for (const d of $('di-ajustes').children) d.addEventListener('toggle', () => {
+    if (d === $('di-cambiar') && d.open !== cambiando) { cambiando = d.open; $('di-cambiar-buscar').value = ''; pintarCambiar(); }
+    if (d.open) for (const x of [d, d.firstElementChild]) x.scrollIntoView({ block: 'nearest' }); // a la vista lo que se abrió; si no cabe, al menos su título
+  });
   $('di-cambiar-buscar').addEventListener('input', pintarCambiar);
   $('di-cambiar-lista').addEventListener('click', e => {
     if (e.target.closest('[data-todas]')) { cambiarTodas = !cambiarTodas; return pintarCambiar(); }
@@ -519,7 +520,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     if (o && !poniendo) panelInm = 'editar'; else if (!o && panelInm === 'editar') panelInm = '';
     pintarPanelInm();
     $('di-varios').setAttribute('aria-pressed', varios);
-    $('di-varios').textContent = varios ? 'Elegir varios: sí' : 'Elegir varios';
+    $('di-varios').textContent = varios ? 'Elegir varias: sí' : 'Elegir varias';
     // Sin nada elegido, deslizar sobre el dibujo desplaza la página (o el zoom); con algo elegido, lo mueve.
     $('di-arriba').style.touchAction = grupo.size ? 'none' : 'pan-y';
     tactil();
@@ -538,6 +539,8 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     const p = plantas.find(z => z.id === o.planta);
     $('di-copias-fila').hidden = !p;
     $('di-unir-fila').hidden = !p || grupo.size > 1;
+    $('di-grupo').querySelector('summary span').textContent = $('di-unir-fila').hidden ? 'Elegir varias y bloquear' : 'Unir, elegir varias y bloquear';
+    $('di-cambiar').querySelector('summary span').textContent = o.paisaje?.startsWith('tronco') ? 'Cambiar por otro' : 'Cambiar por otra';
     if (p && grupo.size === 1) pintarUnion(o);
     if (p) { const n = o.copias || (esMusgo(p) && o.sobre ? 2 : esAlfombra(p) ? 3 : !o.sobre && planoDe(o.b) === 'fondo' ? 4 : 3); $('di-copias').value = n; $('di-copias-v').textContent = n; }
     $('di-giro').value = o.rot || 0;
@@ -759,7 +762,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     diseno().objetos = objs.filter(z => !grupo.has(z.id)); elegir(null); guardar(); pintarDisenador();
   };
   $('di-soltar').onclick = () => { elegir(null); varios = false; pintarDisenador(); };
-  $('di-varios').onclick = () => { varios = !varios; pintarBarra(); avisar(varios ? 'Toca cada cosa que quieras sumar o quitar del grupo. Arrastra una y se mueven todas.' : 'Elegir varios: apagado.'); };
+  $('di-varios').onclick = () => { varios = !varios; pintarBarra(); avisar(varios ? 'Toca cada cosa que quieras sumar o quitar del grupo. Arrastra una y se mueven todas.' : 'Elegir varias: apagado.'); };
   $('di-especie').onclick = () => { // todas las matas de la misma especie (o rocas del mismo tipo)
     const o = elegido(); if (!o) return;
     grupo = new Set(diseno().objetos.filter(z => !z.bloqueado && (o.planta ? z.planta === o.planta : z.paisaje === o.paisaje)).map(z => z.id));
