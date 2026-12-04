@@ -1,7 +1,7 @@
 // Módulo del acuario: registro, recomendación y bitácora. No sabe nada de Bluetooth;
 // solo le pasa al módulo de luz "usa esta mezcla" o "usa estas horas" cuando el usuario lo pide.
 import { recomendar, horasDeArranque, avisosDeGrupo } from '../../datos/recomendar.js';
-import { MAX_POR_ESPECIE, nado, PAISAJE, seccionesPara, autocompletar, celdasAObjetos, nuevoId, posicionInicial, numerar, avisosDiseno, vistaFrontal, plantilla, PLANTILLAS, vistaSuperior, listaCompras, esAlfombra, PERFILES, archivoPaisaje, SUSTRATOS, tipoSustrato, sustratoAComprar, granos, TEXTURA_CM, aplicarMatriz, OLAS,
+import { MAX_POR_ESPECIE, nado, pasarCapa, PAISAJE, seccionesPara, autocompletar, celdasAObjetos, nuevoId, posicionInicial, numerar, avisosDiseno, vistaFrontal, plantilla, PLANTILLAS, vistaSuperior, listaCompras, esAlfombra, PERFILES, archivoPaisaje, SUSTRATOS, tipoSustrato, sustratoAComprar, granos, TEXTURA_CM, aplicarMatriz, OLAS,
   aV3, mallaDesde, suavizar, consejosComposicion, gruposAgregar, resumenCompras, historial, sustituir, profundidadDesdeToque, ladoTarjeta, pasoTecla, apoyo, sobreDesdePunto, dibujarObjeto, ponerSilueta, siluetaDesdeAlfa, esMusgo, soporteDe, bDe, profundidad, planoDe, MALLA, ALTO_MIN, ALTO_AVISO, altoMax, sustratoMasAlto } from './diseno.js';
 
 const CLAVE = 'acuario';
@@ -865,7 +865,9 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
   const pecesElegidos = () => pez ? [...$('di-vista').querySelectorAll('.pez')].filter(el => pezGrupo ? especieDe(el.dataset.pez) === especieDe(pez) : el.dataset.pez === pez) : [];
   function pintarPez() {
     const mueven = pecesElegidos(); if (!mueven.length) pez = null;
-    mueven.forEach(el => el.classList.add('elegido'));
+    for (const el of mueven) { // su silueta tenue por encima de todo: se ve dónde está aunque lo tape una planta
+      const f = el.cloneNode(); f.className = 'fantasma'; f.style.zIndex = 1500; el.after(f); el.classList.add('elegido');
+    }
     $('di-pez').hidden = !pez; if (!pez) return;
     const { especie, cantidad } = seleccion().selH.find(x => x.especie.id === especieDe(pez));
     $('di-pez-t').textContent = `${especie.nombre}: arrástra${pezGrupo ? 'los' : 'lo'}`;
@@ -874,7 +876,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
   /** Fija dónde está cada habitante: al agregar o quitar uno, los demás no se mueven. */
   function fijarPeces() {
     const lugares = diseno().fauna ??= {};
-    for (const { dataset: p } of $('di-vista').querySelectorAll('.pez')) lugares[p.pez] = { x: +p.x, y: +p.y, rot: +p.rot, esp: p.esp === '1' };
+    for (const { dataset: p } of $('di-vista').querySelectorAll('.pez')) lugares[p.pez] = { ...lugares[p.pez], x: +p.x, y: +p.y, rot: +p.rot, esp: p.esp === '1' };
     return lugares;
   }
   function agregarHabitante(id) {
@@ -905,6 +907,20 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
     orientar(p => ({ esp, rot: p.esp === esp ? p.rot : -p.rot }));
   };
   for (const [id, g] of [['di-pez-izq', -15], ['di-pez-der', 15]]) $(id).onclick = () => orientar(p => ({ rot: (p.rot + g + 540) % 360 - 180 }));
+  /** Pasa a los elegidos detrás (-1) o delante (1) de lo primero que se les encima. El grupo cruza junto, como un solo cardumen. */
+  function pasarPez(hacia) {
+    const imgs = [...$('di-vista').querySelectorAll('img[data-o]')].map(el => ({ el, id: el.dataset.o, z: +el.style.zIndex, r: el.getBoundingClientRect() }));
+    const peces = pecesElegidos().map(el => ({ el, k: el.dataset.pez, z: +el.style.zIndex })), encima = peces.flatMap(({ el, z }) => {
+      const r = el.getBoundingClientRect(), puntos = [0.15, 0.4, 0.65, 0.85].flatMap(u => [0.3, 0.5, 0.7].map(v => [r.left + r.width * u, r.top + r.height * v]));
+      return imgs.filter(i => (hacia < 0 ? i.z <= z : i.z > z) && i.r.left < r.right && i.r.right > r.left && i.r.top < r.bottom && i.r.bottom > r.top && puntos.some(([x, y]) => opaco(i.el, x, y)));
+    });
+    const extremo = hacia < 0 ? Math.max : Math.min, limite = hacia < 0 ? Math.min : Math.max, nueva = pasarCapa(extremo(...peces.map(p => p.z)), encima, hacia);
+    if (nueva === null) return avisar(hacia < 0 ? 'Ahí no tiene nada más detrás. Arrástralo a donde haya plantas.' : 'Ya está delante de todo.');
+    avisar('');
+    const lugares = fijarPeces(); for (const { k, z } of peces) lugares[k].z = limite(z, nueva);
+    guardar(); pintarDisenador();
+  }
+  $('di-pez-atras').onclick = () => pasarPez(-1); $('di-pez-adelante').onclick = () => pasarPez(1);
   $('di-pez-grupo').onclick = () => { pezGrupo = !pezGrupo; pintarDisenador(); };
   $('di-pez-listo').onclick = () => { elegir(null); pintarDisenador(); };
   /** El habitante más cercano al dedo, con un margen para los muy chicos. Si uno elegido está ahí, gana. */
@@ -969,7 +985,7 @@ export async function iniciarAcuario({ $, avisar, alUsarMezcla, alUsarHoras, alC
       if (!mueven.includes(elPez)) { elegir(null); pez = elPez.dataset.pez; return pintarDisenador(); } // primer toque: solo elegir
       const num = (el, k) => parseFloat(el.style[k]);
       arrastrePez = { x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, movio: false, caja: $('di-vista').querySelector('.vista-frontal').getBoundingClientRect(),
-        piezas: mueven.map(el => ({ el, x: +el.dataset.x, y: +el.dataset.y, w: num(el, 'width'), h: num(el, 'height') })) };
+        piezas: [...mueven, ...$('di-vista').querySelectorAll('.fantasma')].map(el => ({ el, x: +el.dataset.x, y: +el.dataset.y, w: num(el, 'width'), h: num(el, 'height') })) };
       try { $('di-vista').setPointerCapture(e.pointerId); } catch { /* puntero ya liberado */ }
       return e.preventDefault();
     }

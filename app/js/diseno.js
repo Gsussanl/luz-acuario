@@ -761,11 +761,11 @@ export function capasLuz(brillo, id) {
 const CANDADO = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 /**
  * Habitantes con foto: los peces nadan en grupo y los de fondo, camarones y caracoles van sobre la arena. Siempre en el mismo
- * lugar (semilla = especie), salvo los que la persona movió: lugares = { 'neon.3': { x (centro), y (base) en %, rot (grados), esp (mira a la izquierda) } }, todo opcional. Tamaño real según el largo.
+ * lugar (semilla = especie), salvo los que la persona movió: lugares = { 'neon.3': { x (centro), y (base) en %, rot (grados), esp (mira a la izquierda), z (capa: entre qué plantas está) } }, todo opcional. Tamaño real según el largo.
  * fauna: [{ id, src, p (alto/ancho), cm, tipo, n }]; las fotos miran a la derecha.
  */
 export const MAX_POR_ESPECIE = 15;
-export function dibujarFauna(fauna, { largo, alto, sustrato, lugares = {} }) {
+export function dibujarFauna(fauna, { largo, alto, sustrato, lugares = {}, profundidad: conProfundidad = true }) {
   let grupo = 0, abajo = 0;
   return fauna.map(({ id, src, p = 0.45, cm = 4, tipo, n }) => {
     const r = azar(`fauna-${id}`); for (let i = 0; i < 5; i++) r(); // los primeros valores de semillas parecidas se parecen
@@ -776,14 +776,14 @@ export function dibujarFauna(fauna, { largo, alto, sustrato, lugares = {} }) {
     return Array.from({ length: cuantos }, (_, i) => {
       const k = nada ? 0 : abajo++;                                            // los de abajo se reparten entre todas las especies, sin amontonarse
       const d = nada ? 0.5 + r() * 0.45 : 0.52 + (0.3 + k * 0.755) % 1 * 0.45;                    // qué tan al frente (los peces, delante de troncos y tallos)
-      const w = ancho * (0.9 + r() * 0.2) * (0.8 + d * 0.2), h = w * p * largo / alto, b = bDe(d);
+      const lugar = lugares[`${id}.${i}`] || {}, movido = lugar.x !== undefined, puesto = lugar.z !== undefined, dv = puesto ? limitar((lugar.z - 10) / 1000, 0, 1) : d; // más atrás, más chico y apagado
+      const w = ancho * (0.9 + r() * 0.2) * (0.8 + dv * 0.2), h = w * p * largo / alto, b = bDe(d);
       const gira = r() < (nada ? 0.12 : 0.5), a = i * 2.4 + r(), radio = Math.sqrt((i + 0.3) / cuantos);   // espiral: cardumen parejo, sin encimarse
-      const lugar = lugares[`${id}.${i}`] || {}, movido = lugar.x !== undefined;
       const x = limitar(movido ? lugar.x : nada ? cx + Math.cos(a) * radio * abre : 5 + (0.5 + k * 0.618) % 1 * 90, w / 2 + 1, 99 - w / 2);
       const base = movido ? limitar(lugar.y, h, 100) : nada ? limitar(cy + Math.sin(a) * radio * abre * 0.55 + h / 2, 8 + h, 70) : yArena(sustrato, x, b, alto) + h * 0.06;
       const auto = nada ? Math.round((r() - 0.5) * 12) : 0, rot = lugar.rot ?? auto, esp = lugar.esp ?? (espejo !== gira);
-      return `<img class="pez" data-pez="${id}.${i}" data-x="${x.toFixed(2)}" data-y="${base.toFixed(2)}" data-rot="${rot}" data-esp="${esp ? 1 : 0}" src="${src}" alt="" draggable="false" style="left:${(x - w / 2).toFixed(2)}%;width:${w.toFixed(2)}%;bottom:${(100 - base).toFixed(2)}%;height:${h.toFixed(2)}%;z-index:${capa(movido && !nada ? bDe(1) : b, nada ? 4 : 250)}` + // los de abajo, encima de la alfombra (miden 2–6 cm) y, si los movieron, de rocas y troncos
-        `${giro(rot, esp)}">`;
+      return `<img class="pez" data-pez="${id}.${i}" data-x="${x.toFixed(2)}" data-y="${base.toFixed(2)}" data-rot="${rot}" data-esp="${esp ? 1 : 0}" src="${src}" alt="" draggable="false" style="left:${(x - w / 2).toFixed(2)}%;width:${w.toFixed(2)}%;bottom:${(100 - base).toFixed(2)}%;height:${h.toFixed(2)}%;z-index:${puesto ? lugar.z : capa(movido && !nada ? bDe(1) : b, nada ? 4 : 250)}` + // los de abajo, encima de la alfombra (miden 2–6 cm) y, si los movieron, de rocas y troncos
+        `${giro(rot, esp)}${puesto ? conFiltro('', filtroColor(null, dv, conProfundidad)) : ''}">`;
     }).join('');
   }).join('');
 }
@@ -814,6 +814,16 @@ export function nado({ clave, x, y, w, h, rot, esp, tipo }) {
   }
   return { ms: Math.round(t), cuadros: cuadros.map(c => ({ offset: c.t / t, easing: 'ease-in-out', rotate: `${c.giro.toFixed(1)}deg`,
     translate: `${(c.dx / w * 100).toFixed(1)}% ${(c.dy / h * 100).toFixed(1)}%`, transform: `scaleX(${c.mira})` })) };
+}
+
+/**
+ * Nueva capa de un habitante al pasarlo atrás (hacia = -1) o adelante (1): al otro lado de lo más cercano que se le encima.
+ * encima: [{ id, z }], las imágenes que tocan su silueta. null = ya no hay nada más hacia allá.
+ */
+export function pasarCapa(z, encima, hacia) {
+  const lado = encima.filter(e => hacia < 0 ? e.z <= z : e.z > z).sort((a, b) => (a.z - b.z) * hacia); if (!lado.length) return null;
+  const zs = lado.filter(e => e.id === lado[0].id).map(e => e.z); // una planta son varias imágenes: se cruza entera
+  return hacia < 0 ? Math.max(2, Math.min(...zs) - 1) : Math.max(...zs) + 1;
 }
 
 /** Vista frontal. candados: en el diseñador, lo bloqueado lleva un candado chico en su base (no sale en la imagen guardada). */
