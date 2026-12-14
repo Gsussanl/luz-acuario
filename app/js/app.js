@@ -3,7 +3,7 @@ import { iniciarAcuario } from './acuario.js';
 import { armarCopia, leerCopia } from './copia.js';
 import { CANALES, MANUAL, cmdColor, cmdHorario, guardarHorario, ponerHora, dentroDeHorario, encenderSiempre, pasosApagado, PAUSA_APAGADO, horasCompletas } from './protocolo.js';
 
-export const VERSION = '0.9.55-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
+export const VERSION = '0.9.56-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
 const $ = id => document.getElementById(id);
 const COLORES_CSS = ['var(--rojo)', 'var(--verde)', 'var(--azul)', 'var(--uv)'];
 const RAMPAS = [0, 30, 60, 90, 120, 150];
@@ -247,7 +247,14 @@ fetch('../datos/mezclas.json').then(r => r.json()).then(d => { mezclasBase = d.c
 const apagarSuave = e => conBoton(e.currentTarget, 'Apagando…', async () => {
   // Recién conectada no se sabe qué tiene: en horario, el color del horario; fuera o sin horario guardado, la última mezcla.
   const h = estado.horario, antes = luzEnLampara || (estado.guardadoEn && dentroDeHorario(h, horaActual()) ? h.colores : estado.colores);
-  if (await enviar(pasosApagado(antes), { pausa: PAUSA_APAGADO }, estado.guardadoEn ? 'Apagada. Tu horario la vuelve a encender a su hora.' : 'Apagada. Toca "Encender" cuando la quieras prendida.')) dibujarLampara([0, 0, 0, 0]);
+  if (!await enviar(pasosApagado(antes), { pausa: PAUSA_APAGADO })) return;
+  dibujarLampara([0, 0, 0, 0]);
+  // Apagar deja en 0 el color que la lámpara usa en su horario: así no vuelve a encender sola. Fuera del horario se
+  // devuelve el color: primero el horario (ya fuera de su ventana, se queda a oscuras) y luego el color.
+  // shortcut: no se ha visto si el color de después da un destello; si lo da, probar a mandarlo con más pausa.
+  if (!estado.guardadoEn) return avisar('Apagada. Toca "Encender" cuando la quieras prendida.');
+  if (dentroDeHorario(h, horaActual())) return avisar('Apagada. Mientras esté así no se enciende sola, ni mañana: toca "Volver a mi horario" para que lo siga otra vez.');
+  if (await enviar([cmdHorario(h), cmdColor(h.colores)], { pausa: 500 })) avisar(`Apagada. Se enciende sola a las ${hora(h.encender)}.`);
 });
 const encenderAhora = e => conBoton(e.currentTarget, 'Encendiendo…', async () => {
   // Con la mezcla en 0 (se bajó la potencia hasta apagarla) "encender" mandaría 0: se recupera la mezcla elegida.
