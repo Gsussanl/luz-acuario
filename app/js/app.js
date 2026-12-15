@@ -3,7 +3,7 @@ import { iniciarAcuario } from './acuario.js';
 import { armarCopia, leerCopia } from './copia.js';
 import { CANALES, MANUAL, cmdColor, cmdHorario, guardarHorario, ponerHora, dentroDeHorario, encenderSiempre, pasosApagado, PAUSA_APAGADO, horasCompletas } from './protocolo.js';
 
-export const VERSION = '0.9.58-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
+export const VERSION = '0.9.59-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
 const $ = id => document.getElementById(id);
 const COLORES_CSS = ['var(--rojo)', 'var(--verde)', 'var(--azul)', 'var(--uv)'];
 const RAMPAS = [0, 30, 60, 90, 120, 150];
@@ -342,6 +342,17 @@ $('rampas').addEventListener('click', e => {
 });
 $('usar-ahora').onclick = () => { estado.horario.colores = [...estado.colores]; guardarLocal(); pintarHorario(); };
 const horaActual = () => new Date().toTimeString().slice(0, 5);
+// Se manda dos veces: a los 500 ms, como la app oficial, y otra al reconectar tras el reinicio (si se cortó, la primera se perdió).
+async function reenviarTrasReloj(lista) {
+  const espera = ms => new Promise(r => setTimeout(r, ms));
+  await espera(500);
+  await ble.escribir(lista, { pausa: 500 }).catch(() => {});
+  await espera(6000);
+  for (let t = 0; t < 20; t++, await espera(500)) { // hasta ~10 s más mientras reconecta
+    if (ble.conectada()) try { await ble.escribir(lista, { pausa: 500 }); return true; } catch { /* se volvió a cortar */ }
+  }
+  return false;
+}
 $('guardar').onclick = e => {
   if (!$('guardar').dataset.valido) return avisar('Revisa las horas antes de guardar.', true);
   return conBoton(e.currentTarget, 'Guardando…', async () => {
@@ -353,8 +364,12 @@ $('guardar').onclick = e => {
     acuario?.anotar(`Horario guardado en la lámpara: ${hora(h.encender)} a ${hora(h.apagar)}, rampa ${h.rampaMin} min, color ${h.colores.join('·')}`);
     const dentro = dentroDeHorario(h, horaActual());
     dibujarLampara(dentro ? [...h.colores] : [0, 0, 0, 0]);
-    // 2) La hora va al final: la lámpara se reinicia unos segundos y el Bluetooth se reconecta solo.
-    await ble.escribir(ponerHora()).catch(() => {});
+    // 2) La hora: tras ella la lámpara se reinicia y puede olvidar modo, color y horario. La app oficial siempre los
+    // vuelve a mandar después (log del 18 nov); sin esto la lámpara no se encendía sola (reporte del 15 dic).
+    await ble.escribir(ponerHora(), { pausa: 500 }).catch(() => {});
+    if (!await reenviarTrasReloj(guardarHorario(h, h.colores))) {
+      return avisar('La lámpara se reinició y no pude volver a mandarle el horario. Cuando diga "Conectada", toca "Guardar en la lámpara" otra vez.', true);
+    }
     avisar(`Horario guardado: ${hora(h.encender)} a ${hora(h.apagar)}. ` + (dentro
       ? 'La lámpara puede apagarse unos segundos mientras toma la hora; es normal.'
       : `Ahora (${hora(horaActual())}) está fuera de tu horario, así que la lámpara se queda apagada hasta las ${hora(h.encender)}. Usa "Encender" si la quieres prendida.`));

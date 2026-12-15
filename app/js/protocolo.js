@@ -44,8 +44,8 @@ export function guardarHorario(horario, colores) {
 }
 
 /**
- * Poner la hora de la lámpara. Va SIEMPRE al final y por separado: tras F955 la lámpara parece reiniciarse
- * (se apaga unos segundos y corta el Bluetooth; probado el 18 nov 2026), así que lo que venga después se pierde.
+ * Poner la hora de la lámpara. Tras F955 la lámpara parece reiniciarse (se apaga unos segundos y corta el Bluetooth;
+ * probado el 18 nov 2026). Como la app oficial, después hay que volver a mandar modo, color y horario.
  */
 export function ponerHora(ahora = new Date()) {
   return [cmdReloj(ahora), TRAS_RELOJ];
