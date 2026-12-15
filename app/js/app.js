@@ -3,7 +3,7 @@ import { iniciarAcuario } from './acuario.js';
 import { armarCopia, leerCopia } from './copia.js';
 import { CANALES, MANUAL, cmdColor, cmdHorario, guardarHorario, ponerHora, dentroDeHorario, encenderSiempre, pasosApagado, PAUSA_APAGADO, horasCompletas } from './protocolo.js';
 
-export const VERSION = '0.9.56-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
+export const VERSION = '0.9.57-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
 const $ = id => document.getElementById(id);
 const COLORES_CSS = ['var(--rojo)', 'var(--verde)', 'var(--azul)', 'var(--uv)'];
 const RAMPAS = [0, 30, 60, 90, 120, 150];
@@ -61,7 +61,10 @@ async function conBoton(boton, ocupado, tarea) {
 let luzEnLampara = null;
 // Recién abierta no se sabe qué tiene la lámpara: se supone el horario, solo si se guardó uno; si no, la última mezcla.
 const luzVisible = () => luzEnLampara || (!estado.guardadoEn ? estado.colores : dentroDeHorario(estado.horario, horaActual()) ? estado.horario.colores : [0, 0, 0, 0]);
-function dibujarLampara(colores) { luzEnLampara = colores; acuario?.dibujar('ac-dibujo', colores); }
+function dibujarLampara(colores) { luzEnLampara = colores; acuario?.dibujar('ac-dibujo', colores); pintarBotonLuz(); }
+// Un solo botón: "Apagar" si la lámpara está prendida (según lo último que se le mandó), "Encender" si no.
+const prendida = () => luzVisible().some(p => p > 0);
+function pintarBotonLuz() { for (const id of ['encender', 'ac-encender']) if (!$(id).getAttribute('aria-busy')) $(id).textContent = prendida() ? 'Apagar' : 'Encender'; }
 
 // ---- Conexión ----
 ble.alCambiar(e => {
@@ -124,6 +127,7 @@ const PESTANAS = [['t-acuario', 'tab-acuario'], ['t-ahora', 'tab-ahora'], ['t-ho
 function mostrarPestana(tab) {
   PESTANAS.forEach(([t, p]) => { $(t).setAttribute('aria-selected', t === tab); $(p).hidden = t !== tab; });
   // El diseño o la hora pudieron cambiar desde la última vez que se vio el dibujo.
+  pintarBotonLuz();
   if (tab === 't-acuario') acuario?.dibujar('ac-dibujo', luzVisible()); else if (tab === 't-ahora') acuario?.dibujar('vista', estado.colores);
   scrollTo(0, 0);
 }
@@ -267,8 +271,7 @@ const encenderAhora = e => conBoton(e.currentTarget, 'Encendiendo…', async () 
   if (await enviar(encenderSiempre(estado.colores), { pausa: 500 }, `Encendida al ${Math.max(...estado.colores)} %. ` +
     (estado.guardadoEn ? 'Toca "Volver a mi horario" para regresar.' : 'Se queda así hasta que la apagues.'))) dibujarLampara([...estado.colores]);
 });
-$('apagar').onclick = $('ac-apagar').onclick = apagarSuave;
-$('encender').onclick = $('ac-encender').onclick = encenderAhora;
+$('encender').onclick = $('ac-encender').onclick = e => (prendida() ? apagarSuave : encenderAhora)(e).then(pintarBotonLuz);
 $('volver').onclick = e => conBoton(e.currentTarget, 'Volviendo…', async () => {
   const h = estado.horario;
   enManual = true;
