@@ -3,7 +3,7 @@ import { iniciarAcuario } from './acuario.js';
 import { armarCopia, leerCopia } from './copia.js';
 import { CANALES, MANUAL, cmdColor, cmdHorario, guardarHorario, ponerHora, dentroDeHorario, encenderSiempre, pasosApagado, PAUSA_APAGADO, horasCompletas } from './protocolo.js';
 
-export const VERSION = '0.9.57-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
+export const VERSION = '0.9.58-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
 const $ = id => document.getElementById(id);
 const COLORES_CSS = ['var(--rojo)', 'var(--verde)', 'var(--azul)', 'var(--uv)'];
 const RAMPAS = [0, 30, 60, 90, 120, 150];
@@ -64,7 +64,10 @@ const luzVisible = () => luzEnLampara || (!estado.guardadoEn ? estado.colores : 
 function dibujarLampara(colores) { luzEnLampara = colores; acuario?.dibujar('ac-dibujo', colores); pintarBotonLuz(); }
 // Un solo botón: "Apagar" si la lámpara está prendida (según lo último que se le mandó), "Encender" si no.
 const prendida = () => luzVisible().some(p => p > 0);
-function pintarBotonLuz() { for (const id of ['encender', 'ac-encender']) if (!$(id).getAttribute('aria-busy')) $(id).textContent = prendida() ? 'Apagar' : 'Encender'; }
+function pintarBotonLuz() {
+  for (const id of ['encender', 'ac-encender']) if (!$(id).getAttribute('aria-busy')) $(id).textContent = prendida() ? 'Apagar' : 'Encender';
+  document.querySelectorAll('.pista-deslizar').forEach(p => { p.hidden = !prendida(); });
+}
 
 // ---- Conexión ----
 ble.alCambiar(e => {
@@ -248,10 +251,11 @@ fetch('../datos/mezclas.json').then(r => r.json()).then(d => { mezclasBase = d.c
   .catch(() => avisar('No pude cargar las mezclas listas. Los controles y tus mezclas funcionan igual.', true));
 
 // ---- Encender / apagar ----
-const apagarSuave = e => conBoton(e.currentTarget, 'Apagando…', async () => {
+const apagar = (boton, lento) => conBoton(boton, lento ? 'Apagando despacio…' : 'Apagando…', async () => {
   // Recién conectada no se sabe qué tiene: en horario, el color del horario; fuera o sin horario guardado, la última mezcla.
   const h = estado.horario, antes = luzEnLampara || (estado.guardadoEn && dentroDeHorario(h, horaActual()) ? h.colores : estado.colores);
-  if (!await enviar(pasosApagado(antes), { pausa: PAUSA_APAGADO })) return;
+  // Rápido: el 0 dos veces, por si uno se pierde (la lámpara no confirma).
+  if (!await enviar(lento ? pasosApagado(antes) : [cmdColor([0, 0, 0, 0]), cmdColor([0, 0, 0, 0])], { pausa: PAUSA_APAGADO })) return;
   dibujarLampara([0, 0, 0, 0]);
   // Apagar deja en 0 el color que la lámpara usa en su horario: así no vuelve a encender sola. Fuera del horario se
   // devuelve el color: primero el horario (ya fuera de su ventana, se queda a oscuras) y luego el color.
@@ -260,7 +264,7 @@ const apagarSuave = e => conBoton(e.currentTarget, 'Apagando…', async () => {
   if (dentroDeHorario(h, horaActual())) return avisar('Apagada. Mientras esté así no se enciende sola, ni mañana: toca "Volver a mi horario" para que lo siga otra vez.');
   if (await enviar([cmdHorario(h), cmdColor(h.colores)], { pausa: 500 })) avisar(`Apagada. Se enciende sola a las ${hora(h.encender)}.`);
 });
-const encenderAhora = e => conBoton(e.currentTarget, 'Encendiendo…', async () => {
+const encenderAhora = boton => conBoton(boton, 'Encendiendo…', async () => {
   // Con la mezcla en 0 (se bajó la potencia hasta apagarla) "encender" mandaría 0: se recupera la mezcla elegida.
   if (!estado.colores.some(p => p > 0)) {
     estado.colores = [...[buscarMezcla(estado.activa)?.canales, estado.horario.colores, PREDETERMINADO.colores].find(c => c?.some(p => p > 0))];
@@ -271,7 +275,31 @@ const encenderAhora = e => conBoton(e.currentTarget, 'Encendiendo…', async () 
   if (await enviar(encenderSiempre(estado.colores), { pausa: 500 }, `Encendida al ${Math.max(...estado.colores)} %. ` +
     (estado.guardadoEn ? 'Toca "Volver a mi horario" para regresar.' : 'Se queda así hasta que la apagues.'))) dibujarLampara([...estado.colores]);
 });
-$('encender').onclick = $('ac-encender').onclick = e => (prendida() ? apagarSuave : encenderAhora)(e).then(pintarBotonLuz);
+// Tocar: enciende o apaga al instante. Deslizar de izquierda a derecha (prendida): apaga despacio.
+for (const b of [$('encender'), $('ac-encender')]) {
+  let x0 = null, deslizo = false;
+  const soltar = () => { x0 = null; b.style.removeProperty('--arrastre'); };
+  b.addEventListener('pointerdown', e => {
+    deslizo = false;
+    if (prendida() && !b.getAttribute('aria-busy')) { x0 = e.clientX; b.setPointerCapture(e.pointerId); }
+  });
+  b.addEventListener('pointermove', e => {
+    if (x0 === null) return;
+    const f = Math.min(1, Math.max(0, (e.clientX - x0) / b.offsetWidth));
+    if (f > 0.05) deslizo = true;
+    b.style.setProperty('--arrastre', f);
+  });
+  b.addEventListener('pointerup', e => {
+    if (x0 === null) return;
+    const f = (e.clientX - x0) / b.offsetWidth; soltar();
+    if (f > 0.5) apagar(b, true).then(pintarBotonLuz);
+  });
+  b.addEventListener('pointercancel', soltar);
+  b.addEventListener('click', () => {
+    if (deslizo) { deslizo = false; return; } // fue un deslizamiento, no un toque
+    (prendida() ? apagar(b, false) : encenderAhora(b)).then(pintarBotonLuz);
+  });
+}
 $('volver').onclick = e => conBoton(e.currentTarget, 'Volviendo…', async () => {
   const h = estado.horario;
   enManual = true;
