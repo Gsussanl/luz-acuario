@@ -3,7 +3,7 @@ import { iniciarAcuario } from './acuario.js';
 import { armarCopia, leerCopia } from './copia.js';
 import { CANALES, MANUAL, cmdColor, cmdHorario, guardarHorario, ponerHora, dentroDeHorario, encenderSiempre, pasosApagado, PAUSA_APAGADO, horasCompletas } from './protocolo.js';
 
-export const VERSION = '0.9.59-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
+export const VERSION = '0.9.60-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
 const $ = id => document.getElementById(id);
 const COLORES_CSS = ['var(--rojo)', 'var(--verde)', 'var(--azul)', 'var(--uv)'];
 const RAMPAS = [0, 30, 60, 90, 120, 150];
@@ -58,10 +58,24 @@ async function conBoton(boton, ocupado, tarea) {
 }
 
 // Lo que se ve en el dibujo del acuario: lo último que se mandó a la lámpara.
-let luzEnLampara = null;
+// La lámpara no dice cómo está: se recuerda lo último que se le mandó, también al cerrar la app.
+// siempre: ventana 00–24 ("Encender"); si no, sigue el horario y solo luce dentro de él.
+const LUZ = 'lampara-luz';
+let ultimaLuz = (() => { try { return JSON.parse(localStorage.getItem(LUZ)); } catch { return null; } })();
+function recordarLuz(siempre, colores) {
+  ultimaLuz = { siempre, colores: [...colores] };
+  try { localStorage.setItem(LUZ, JSON.stringify(ultimaLuz)); } catch { /* modo privado */ }
+  dibujarLampara(luzVisible());
+}
 // Recién abierta no se sabe qué tiene la lámpara: se supone el horario, solo si se guardó uno; si no, la última mezcla.
-const luzVisible = () => luzEnLampara || (!estado.guardadoEn ? estado.colores : dentroDeHorario(estado.horario, horaActual()) ? estado.horario.colores : [0, 0, 0, 0]);
-function dibujarLampara(colores) { luzEnLampara = colores; acuario?.dibujar('ac-dibujo', colores); pintarBotonLuz(); }
+const luzVisible = () => {
+  const enHorario = !estado.guardadoEn || dentroDeHorario(estado.horario, horaActual());
+  if (ultimaLuz) return ultimaLuz.siempre || enHorario ? ultimaLuz.colores : [0, 0, 0, 0];
+  return !estado.guardadoEn ? estado.colores : enHorario ? estado.horario.colores : [0, 0, 0, 0];
+};
+function dibujarLampara(colores) { acuario?.dibujar('ac-dibujo', colores); pintarBotonLuz(); }
+// La hora avanza: al llegar la de encender o apagar del horario, el botón y el dibujo cambian solos.
+setInterval(() => { if (!$('tab-acuario').hidden) dibujarLampara(luzVisible()); else pintarBotonLuz(); }, 30000);
 // Un solo botón: "Apagar" si la lámpara está prendida (según lo último que se le mandó), "Encender" si no.
 const prendida = () => luzVisible().some(p => p > 0);
 function pintarBotonLuz() {
@@ -179,7 +193,7 @@ function alCambiarColores() {
     pendiente = false;
     const previo = enManual ? [] : [MANUAL];
     enManual = true;
-    dibujarLampara([...estado.colores]);
+    recordarLuz(ultimaLuz?.siempre ?? !estado.guardadoEn, estado.colores);
     enviar([...previo, cmdColor(estado.colores)], { pausa: 0 });
   }, 150);
 }
@@ -253,16 +267,18 @@ fetch('../datos/mezclas.json').then(r => r.json()).then(d => { mezclasBase = d.c
 // ---- Encender / apagar ----
 const apagar = (boton, lento) => conBoton(boton, lento ? 'Apagando despacio…' : 'Apagando…', async () => {
   // Recién conectada no se sabe qué tiene: en horario, el color del horario; fuera o sin horario guardado, la última mezcla.
-  const h = estado.horario, antes = luzEnLampara || (estado.guardadoEn && dentroDeHorario(h, horaActual()) ? h.colores : estado.colores);
+  const h = estado.horario, antes = luzVisible();
   // Rápido: el 0 dos veces, por si uno se pierde (la lámpara no confirma).
   if (!await enviar(lento ? pasosApagado(antes) : [cmdColor([0, 0, 0, 0]), cmdColor([0, 0, 0, 0])], { pausa: PAUSA_APAGADO })) return;
-  dibujarLampara([0, 0, 0, 0]);
+  recordarLuz(ultimaLuz?.siempre ?? false, [0, 0, 0, 0]);
   // Apagar deja en 0 el color que la lámpara usa en su horario: así no vuelve a encender sola. Fuera del horario se
   // devuelve el color: primero el horario (ya fuera de su ventana, se queda a oscuras) y luego el color.
   // shortcut: no se ha visto si el color de después da un destello; si lo da, probar a mandarlo con más pausa.
   if (!estado.guardadoEn) return avisar('Apagada. Toca "Encender" cuando la quieras prendida.');
   if (dentroDeHorario(h, horaActual())) return avisar('Apagada. Mientras esté así no se enciende sola, ni mañana: toca "Volver a mi horario" para que lo siga otra vez.');
-  if (await enviar([cmdHorario(h), cmdColor(h.colores)], { pausa: 500 })) avisar(`Apagada. Se enciende sola a las ${hora(h.encender)}.`);
+  if (await enviar([cmdHorario(h), cmdColor(h.colores)], { pausa: 500 })) {
+    recordarLuz(false, h.colores); avisar(`Apagada. Se enciende sola a las ${hora(h.encender)}.`);
+  }
 });
 const encenderAhora = boton => conBoton(boton, 'Encendiendo…', async () => {
   // Con la mezcla en 0 (se bajó la potencia hasta apagarla) "encender" mandaría 0: se recupera la mezcla elegida.
@@ -273,7 +289,7 @@ const encenderAhora = boton => conBoton(boton, 'Encendiendo…', async () => {
   enManual = true;
   // 500 ms, como la app oficial: si se pierde el comando de la ventana, la lámpara vuelve a apagarse.
   if (await enviar(encenderSiempre(estado.colores), { pausa: 500 }, `Encendida al ${Math.max(...estado.colores)} %. ` +
-    (estado.guardadoEn ? 'Toca "Volver a mi horario" para regresar.' : 'Se queda así hasta que la apagues.'))) dibujarLampara([...estado.colores]);
+    (estado.guardadoEn ? 'Toca "Volver a mi horario" para regresar.' : 'Se queda así hasta que la apagues.'))) recordarLuz(true, estado.colores);
 });
 // Tocar: enciende o apaga al instante. Deslizar de izquierda a derecha (prendida): apaga despacio.
 for (const b of [$('encender'), $('ac-encender')]) {
@@ -306,7 +322,7 @@ $('volver').onclick = e => conBoton(e.currentTarget, 'Volviendo…', async () =>
   const dentro = dentroDeHorario(h, horaActual());
   if (await enviar([MANUAL, cmdColor(h.colores), cmdHorario(h)], {}, `De vuelta a tu horario: ${hora(h.encender)} a ${hora(h.apagar)}.` +
     (dentro ? '' : ` Ahora está fuera de ese horario, así que se queda apagada hasta las ${hora(h.encender)}.`))) {
-    dibujarLampara(dentro ? [...h.colores] : [0, 0, 0, 0]);
+    recordarLuz(false, h.colores);
   }
 });
 
@@ -363,7 +379,7 @@ $('guardar').onclick = e => {
     estado.guardadoEn = Date.now(); guardarLocal(); pintarHorario();
     acuario?.anotar(`Horario guardado en la lámpara: ${hora(h.encender)} a ${hora(h.apagar)}, rampa ${h.rampaMin} min, color ${h.colores.join('·')}`);
     const dentro = dentroDeHorario(h, horaActual());
-    dibujarLampara(dentro ? [...h.colores] : [0, 0, 0, 0]);
+    recordarLuz(false, h.colores);
     // 2) La hora: tras ella la lámpara se reinicia y puede olvidar modo, color y horario. La app oficial siempre los
     // vuelve a mandar después (log del 18 nov); sin esto la lámpara no se encendía sola (reporte del 15 dic).
     await ble.escribir(ponerHora(), { pausa: 500 }).catch(() => {});
@@ -383,7 +399,7 @@ $('simular').onclick = async () => {
   if (!requiereLampara()) return;
   simulando = true;
   $('simular').textContent = 'Detener'; $('sim-barra').hidden = false;
-  const c = estado.horario.colores, PASO = 1500, antes = luzEnLampara || estado.colores;
+  const c = estado.horario.colores, PASO = 1500, antes = luzVisible();
   // 0→100 % en 40 s, 100 % por 45 s, 100→0 % en 40 s, a oscuras 10 s
   const fases = [['Amanecer', 27, i => i / 26], ['Día', 30, () => 1], ['Atardecer', 27, i => 1 - i / 26], ['Noche', 7, () => 0]];
   const total = fases.reduce((s, f) => s + f[1], 0);
@@ -406,13 +422,13 @@ $('simular').onclick = async () => {
   pintarAhora();
   // Regresar a como estaba, para que la lámpara no se quede en el último paso. Sin horario guardado, solo el color de antes.
   if (!estado.guardadoEn) {
-    if (ble.conectada() && await enviar([cmdColor(antes)], {}, 'Fin de la simulación. La lámpara volvió a la luz que tenías.')) dibujarLampara([...antes]);
+    if (ble.conectada() && await enviar([cmdColor(antes)], {}, 'Fin de la simulación. La lámpara volvió a la luz que tenías.')) recordarLuz(ultimaLuz?.siempre ?? true, antes);
     return;
   }
   const h = estado.horario;
   if (ble.conectada() && await enviar([MANUAL, cmdColor(h.colores), cmdHorario(h)], {},
     fueDetenida ? 'Simulación detenida. La lámpara volvió a tu horario.' : 'Fin de la simulación. La lámpara volvió a tu horario.')) {
-    dibujarLampara(dentroDeHorario(h, horaActual()) ? [...h.colores] : [0, 0, 0, 0]);
+    recordarLuz(false, h.colores);
   }
 };
 
