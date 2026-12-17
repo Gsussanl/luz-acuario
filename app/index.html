@@ -35,6 +35,8 @@
   #encender, #ac-encender { touch-action: pan-y; background-image: linear-gradient(90deg, color-mix(in srgb, var(--bg) 30%, transparent) calc(var(--arrastre, 0) * 100%), transparent 0); }
   #encender[style*="--arrastre"], #ac-encender[style*="--arrastre"] { transform: none; }
   .pista-deslizar { font-size: 13px; text-align: center; }
+  .horario-pausa { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border: 1px solid var(--acento); border-radius: 12px; font-size: 13px; }
+  .horario-pausa[hidden] { display: none; } .horario-pausa .chip { flex: none; }
   .btn[aria-pressed="true"] { border-color: var(--acento); color: var(--acento); }
   :focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
   .btn[aria-busy="true"] { opacity: .75; }
@@ -709,6 +711,7 @@
         <button id="ac-encender" class="btn prim" type="button">Encender</button>
       </div>
       <span class="sec pista-deslizar" hidden>Toca para apagar, o desliza a la derecha → para apagar despacio</span>
+      <div class="horario-pausa" hidden><span class="pausa-texto"></span><button class="chip" type="button" data-volver>Volver a mi horario</button></div>
     </div>
     <div class="tarjeta pila" style="gap: 12px">
       <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px">
@@ -740,6 +743,7 @@
         <button id="encender" class="btn prim" type="button">Encender</button>
       </div>
       <span class="sec pista-deslizar" hidden>Toca para apagar, o desliza a la derecha → para apagar despacio</span>
+      <div class="horario-pausa" hidden><span class="pausa-texto"></span></div>
       <button id="volver" class="btn" type="button">Volver a mi horario</button>
       <span id="volver-nota" class="sec">"Encender" ignora el horario hasta que toques "Volver a mi horario".</span>
       <button class="enlace" type="button" data-ayuda-lampara style="align-self: center">Mi lámpara no aparece</button>

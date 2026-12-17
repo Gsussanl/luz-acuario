@@ -3,7 +3,7 @@ import { iniciarAcuario } from './acuario.js';
 import { armarCopia, leerCopia } from './copia.js';
 import { CANALES, MANUAL, cmdColor, cmdHorario, guardarHorario, ponerHora, dentroDeHorario, encenderSiempre, pasosApagado, PAUSA_APAGADO, horasCompletas } from './protocolo.js';
 
-export const VERSION = '0.9.60-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
+export const VERSION = '0.9.61-beta'; // sube el último número en cada publicación; 1.0.0 = lista para la tienda
 const $ = id => document.getElementById(id);
 const COLORES_CSS = ['var(--rojo)', 'var(--verde)', 'var(--azul)', 'var(--uv)'];
 const RAMPAS = [0, 30, 60, 90, 120, 150];
@@ -81,6 +81,11 @@ const prendida = () => luzVisible().some(p => p > 0);
 function pintarBotonLuz() {
   for (const id of ['encender', 'ac-encender']) if (!$(id).getAttribute('aria-busy')) $(id).textContent = prendida() ? 'Apagar' : 'Encender';
   document.querySelectorAll('.pista-deslizar').forEach(p => { p.hidden = !prendida(); });
+  // "Encender" (ventana 00–24) o apagar dentro del horario (color 0) dejan el horario sin efecto hasta volver a él.
+  const pausa = !!(estado.guardadoEn && ultimaLuz && (ultimaLuz.siempre || !ultimaLuz.colores.some(p => p > 0)));
+  const texto = prendida() ? 'Horario en pausa: se queda prendida todo el día, también mañana.' : 'Horario en pausa: mañana no se enciende sola.';
+  document.querySelectorAll('.horario-pausa').forEach(d => { d.hidden = !pausa; d.querySelector('.pausa-texto').textContent = texto; });
+  $('volver').classList.toggle('prim', pausa); $('volver-nota').hidden = pausa || !estado.guardadoEn;
 }
 
 // ---- Conexión ----
@@ -289,7 +294,7 @@ const encenderAhora = boton => conBoton(boton, 'Encendiendo…', async () => {
   enManual = true;
   // 500 ms, como la app oficial: si se pierde el comando de la ventana, la lámpara vuelve a apagarse.
   if (await enviar(encenderSiempre(estado.colores), { pausa: 500 }, `Encendida al ${Math.max(...estado.colores)} %. ` +
-    (estado.guardadoEn ? 'Toca "Volver a mi horario" para regresar.' : 'Se queda así hasta que la apagues.'))) recordarLuz(true, estado.colores);
+    (estado.guardadoEn ? 'Tu horario queda en pausa hasta que toques "Volver a mi horario".' : 'Se queda así hasta que la apagues.'))) recordarLuz(true, estado.colores);
 });
 // Tocar: enciende o apaga al instante. Deslizar de izquierda a derecha (prendida): apaga despacio.
 for (const b of [$('encender'), $('ac-encender')]) {
@@ -316,6 +321,7 @@ for (const b of [$('encender'), $('ac-encender')]) {
     (prendida() ? apagar(b, false) : encenderAhora(b)).then(pintarBotonLuz);
   });
 }
+document.querySelector('[data-volver]').onclick = () => $('volver').click();
 $('volver').onclick = e => conBoton(e.currentTarget, 'Volviendo…', async () => {
   const h = estado.horario;
   enManual = true;
@@ -331,7 +337,7 @@ $('volver').onclick = e => conBoton(e.currentTarget, 'Volviendo…', async () =>
 const hora = s => new Date(`2000-01-01T${s}`).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 function pintarHorario() {
   const h = estado.horario;
-  $('volver').hidden = $('volver-nota').hidden = !estado.guardadoEn; // sin horario guardado no hay a dónde volver (mandaría el de fábrica y la apagaría)
+  $('volver').hidden = !estado.guardadoEn; // la nota la maneja pintarBotonLuz. Sin horario guardado no hay a dónde volver (mandaría el de fábrica y la apagaría)
   $('h-encender').value = h.encender; $('h-apagar').value = h.apagar;
   $('rampas').innerHTML = RAMPAS.map(m =>
     `<button type="button" class="chip" data-r="${m}" aria-pressed="${m === h.rampaMin}">${m === 0 ? 'Sin' : m < 60 ? `${m} m` : `${m / 60} h`}</button>`).join('');
